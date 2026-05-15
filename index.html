@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YouTube 분석기</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{--forest:#2b3b32;--teal:#6eb5a6;--teal-d:#586e69;--teal-p:#b0cfc8;--mint:#e9f5f2;--sage:#dfe6d3;--sand:#dbd2a4;--bg:#f7faf9;--text:#2a2e2c;--muted:#697870;--red:#b34d4d;--green:#3a8a7a;--obs-bg:#2b3b32;--obs-fg:#c8e8e0;--fs:14px;}
+*{box-sizing:border-box;margin:0;padding:0}html,body{height:100%}
+body{font-family:'Malgun Gothic','맑은 고딕','Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);font-size:var(--fs);line-height:1.55}
+button{font-family:inherit;cursor:pointer;border:none}input,textarea,select{font-family:inherit;color:inherit}a{color:var(--teal-d);text-decoration:none}
+
+/* ===== 로그인 ===== */
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(135deg,var(--mint),var(--sage))}
+.lbox{background:#fff;border-radius:8px;padding:28px 26px;max-width:400px;width:100%;box-shadow:0 8px 24px rgba(0,0,0,.1)}
+.llogo{text-align:center;font-size:32px;font-weight:700;color:var(--forest);margin-bottom:4px}
+.lsub{text-align:center;font-size:13px;color:var(--muted);margin-bottom:22px}
+.ltabs{display:flex;border:1px solid var(--teal-p);border-radius:6px;overflow:hidden;margin-bottom:18px}
+.ltab{flex:1;padding:9px;font-size:12px;font-weight:700;background:#fff;color:var(--muted);cursor:pointer;border-right:1px solid var(--teal-p)}
+.ltab:last-child{border-right:none}
+.ltab.on{background:var(--teal-d);color:#fff}
+.lsec{display:none}.lsec.on{display:block}
+.lcode-input{display:flex;gap:6px;justify-content:center;margin:14px 0}
+.lc-digit{width:42px;height:54px;border:2px solid var(--teal-p);border-radius:6px;text-align:center;font-size:22px;font-weight:700;color:var(--forest);background:#fff}
+.lc-digit:focus{outline:none;border-color:var(--teal)}
+.lc-digit.err{border-color:var(--red);animation:shake .3s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.lmsg{text-align:center;font-size:12px;margin-top:8px;min-height:1.4em;color:var(--muted)}
+.lmsg.err{color:var(--red)}.lmsg.ok{color:var(--green)}.lmsg.lock{color:var(--red);font-weight:700}
+.lbl{display:block;font-size:11px;font-weight:700;color:var(--teal-d);margin:10px 0 4px}
+.lipt{width:100%;padding:9px 11px;border:1px solid var(--teal-p);border-radius:5px;font-size:13px}
+.lipt:focus{outline:none;border-color:var(--teal)}
+.lbtn{width:100%;padding:10px;background:var(--teal);color:#fff;font-size:13px;font-weight:700;border-radius:5px;margin-top:12px}
+.lbtn:hover{background:var(--teal-d)}
+.llink{text-align:center;margin-top:10px;font-size:11px;color:var(--muted);cursor:pointer}
+.llink span{color:var(--teal-d);font-weight:700}
+.ladmin{text-align:center;margin-top:14px;font-size:10px;color:#ccc;cursor:pointer}
+.ladmin:hover{color:var(--muted)}
+
+@media(max-width:480px){.lc-digit{width:38px;height:48px;font-size:18px}}
+
+/* ===== 메인 ===== */
+#main{display:none}
+.app{max-width:1100px;margin:0 auto;min-height:100vh;background:var(--bg);display:flex;flex-direction:column}
+
+.hd{background:var(--forest);color:#fff;padding:0 14px;display:flex;align-items:center;gap:6px;flex-shrink:0;min-height:48px;flex-wrap:wrap}
+.hd-title{font-size:14px;font-weight:700;margin-right:10px}
+.user-chip{font-size:11px;background:rgba(255,255,255,.15);padding:3px 9px;border-radius:9px;color:#fff;font-weight:600}
+.user-chip.admin{background:var(--sand);color:var(--text)}
+.hd-btn{padding:5px 11px;font-size:11px;background:var(--teal-d);color:#fff;border-radius:3px;min-height:28px}
+.hd-btn.alt{background:#3f5950}
+.hd-btn.sand{background:var(--sand);color:var(--text)}
+.hd-btn.ghost{background:var(--forest);color:var(--teal-p)}
+.hd-btn:hover{filter:brightness(1.15)}
+.hd-spacer{flex:1}
+.fs-group{display:flex;gap:3px;align-items:center;margin-right:4px}
+.fs-btn{padding:3px 8px;font-size:11px;background:var(--teal-d);color:#fff;border-radius:3px;min-height:26px}
+.fs-display{color:var(--teal-p);font-size:11px;padding:0 4px}
+
+.urlbar{background:var(--mint);padding:9px 14px;flex-shrink:0}
+.urlbar-label{font-size:11px;font-weight:700;color:var(--teal-d);margin-bottom:4px}
+.urlbar-row{display:flex;gap:6px;flex-wrap:wrap}
+.urlbar input.url{flex:1;min-width:220px;padding:7px 11px;background:#fff;border:1px solid var(--teal-p);border-radius:2px;font-size:13px;min-height:32px}
+.urlbar input.url:focus{outline:none;border-color:var(--teal)}
+.urlbar select,.urlbar input.small{padding:6px 8px;background:#fff;border:1px solid var(--teal-p);border-radius:2px;font-size:12px;min-height:32px}
+.btn-go{background:var(--teal);color:#fff;font-weight:700;font-size:12px;padding:7px 16px;border-radius:3px;min-height:32px}
+.btn-go:hover{background:var(--teal-d)}.btn-go:disabled{opacity:.5;cursor:not-allowed}
+.btn-save{background:var(--forest);color:#fff;font-size:11px;padding:6px 12px;border-radius:3px;min-height:32px}
+.btn-search{background:var(--teal-d);color:#fff;font-size:11px;padding:6px 12px;border-radius:3px;min-height:32px}
+.btn-mini{background:var(--sage);color:var(--forest);font-size:11px;padding:6px 11px;border-radius:3px;font-weight:700;min-height:32px}
+
+.optbar{background:var(--mint);padding:6px 14px 10px;flex-shrink:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:1px solid #d3e4df}
+.optbar label{font-size:11px;color:var(--teal-d);font-weight:700;margin-right:3px}
+.optbar select{padding:5px 8px;background:#fff;border:1px solid var(--teal-p);border-radius:2px;font-size:12px;min-height:30px;min-width:90px}
+.opt-edit{background:var(--sage);color:var(--forest);font-size:11px;font-weight:700;padding:5px 11px;border-radius:3px;min-height:30px}
+
+.statusbar{padding:5px 14px 0;flex-shrink:0}
+.status-text{font-size:11px;color:var(--muted)}
+.status-text.ok{color:var(--green)}.status-text.err{color:var(--red)}
+.progress{height:5px;background:var(--mint);border-radius:3px;margin-top:3px;overflow:hidden;position:relative}
+.progress.run::after{content:'';position:absolute;left:-30%;top:0;height:100%;width:30%;background:var(--teal);animation:pgs 1.2s linear infinite}
+@keyframes pgs{0%{left:-30%}100%{left:100%}}
+
+.paste-area{background:#fff;padding:8px 14px 0;flex-shrink:0;display:none}.paste-area.on{display:block}
+.paste-area .hint{font-size:11px;color:var(--muted);margin-bottom:4px}.paste-area .hint b{color:var(--teal-d)}
+.paste-area textarea{width:100%;min-height:60px;max-height:120px;padding:6px 9px;border:1px solid var(--teal-p);border-radius:2px;font-size:11px;font-family:'Consolas',monospace;resize:vertical}
+.paste-area .row{display:flex;gap:6px;margin-top:5px}
+.paste-area .btn{padding:5px 11px;font-size:11px;border-radius:3px;background:var(--sage);color:var(--forest);font-weight:700}
+.paste-area .btn.primary{background:var(--teal);color:#fff}
+
+.tabs{background:var(--mint);display:flex;flex-shrink:0;padding:6px 14px 0;overflow-x:auto}
+.tab{padding:6px 13px;font-size:11px;font-weight:700;color:var(--muted);background:var(--mint);border:none;cursor:pointer;min-height:30px;white-space:nowrap}
+.tab.on{background:#fff;color:var(--teal-d)}
+.tab:hover:not(.on){color:var(--teal-d)}
+
+.tab-body{flex:1;min-height:320px;padding:14px 16px;overflow-y:auto;background:#fff;border:1px solid var(--mint);margin:0 14px}
+.tab-body.obs{background:var(--obs-bg);color:var(--obs-fg);font-family:'Consolas',monospace;font-size:12px;white-space:pre-wrap}
+
+.md h1,.md h2{font-size:15px;color:var(--teal-d);font-weight:700;margin:10px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--mint)}
+.md h2:first-child,.md h1:first-child{margin-top:0}
+.md h3{font-size:13px;color:var(--teal-d);font-weight:700;margin:8px 0 4px}
+.md p{margin-bottom:4px;line-height:1.65}.md ul{padding-left:0;list-style:none;margin:4px 0}
+.md li{padding:3px 0 3px 8px;border-left:2px solid var(--teal-p);margin-bottom:3px}
+.md strong{color:var(--teal-d)}
+.md a.ts{background:var(--teal);color:#fff;padding:1px 6px;border-radius:3px;font-family:'Consolas',monospace;font-weight:700;font-size:11px;text-decoration:none;margin-right:3px}
+.md a.ts:hover{background:var(--forest)}.md code{background:rgba(0,0,0,.06);padding:1px 4px;border-radius:2px;font-family:'Consolas',monospace}
+
+.ts-search{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--mint);margin-bottom:8px}
+.ts-search label{font-size:11px;color:var(--muted)}
+.ts-search input{flex:1;padding:5px 8px;border:1px solid var(--teal-p);border-radius:2px;font-size:12px}
+.ts-content,.obs-content{font-family:'Consolas',monospace;font-size:12px;line-height:1.7;white-space:pre-wrap}
+.obs-content a{color:var(--teal);font-weight:700}
+.html-frame{width:100%;min-height:500px;border:1px solid var(--mint);border-radius:3px}
+
+.timeline-wrap{padding:8px 0}
+.timeline-info{font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.6}.timeline-info b{color:var(--teal-d)}
+.timeline-bar{position:relative;height:42px;background:var(--mint);border-radius:6px;margin-bottom:30px}
+.timeline-fill{position:absolute;left:0;top:0;height:100%;background:linear-gradient(90deg,var(--teal-p),var(--teal));border-radius:6px;opacity:.35}
+.timeline-tick{position:absolute;top:0;width:2px;height:100%;background:var(--forest);cursor:pointer}
+.timeline-tick:hover{background:var(--red);width:3px}
+.timeline-tick .tlabel{position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);background:var(--teal);color:#fff;padding:1px 7px;border-radius:3px;font-size:10px;font-family:'Consolas',monospace;white-space:nowrap;cursor:pointer}
+.timeline-tick .ttext{position:absolute;top:-26px;left:50%;transform:translateX(-50%);background:var(--sand);color:var(--text);padding:2px 7px;border-radius:3px;font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:none}
+.timeline-tick:hover .ttext{display:block}
+.timeline-list{margin-top:24px}
+.timeline-item{padding:7px 10px;border-left:3px solid var(--teal);background:var(--mint);margin-bottom:4px;border-radius:0 4px 4px 0;cursor:pointer;font-size:12px}
+.timeline-item:hover{background:var(--sage)}.timeline-item .tl-ts{font-family:'Consolas',monospace;font-weight:700;color:var(--teal-d);margin-right:8px}
+
+.chap-layout{display:flex;gap:14px;height:100%;min-height:400px}
+.chap-toc{width:200px;flex-shrink:0;border-right:1px solid var(--mint);padding-right:10px;overflow-y:auto;max-height:60vh}
+.chap-toc-item{padding:7px 9px;cursor:pointer;border-radius:3px;font-size:12px;color:var(--muted);margin-bottom:2px}
+.chap-toc-item.on{background:var(--teal);color:#fff;font-weight:700}
+.chap-content{flex:1;overflow-y:auto;max-height:60vh}
+.chap-content h2{font-size:16px;color:var(--teal-d);margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid var(--teal-p)}
+
+.book-list{margin-top:8px}
+.book-item{padding:9px 12px;background:#fff;border:1px solid var(--mint);border-radius:3px;margin-bottom:5px;font-size:12px;display:flex;gap:8px;align-items:center}
+.book-item:hover{border-color:var(--teal)}
+.book-thumb{width:56px;aspect-ratio:16/9;object-fit:cover;border-radius:2px;flex-shrink:0;background:var(--sand)}
+.book-body{flex:1;min-width:0;cursor:pointer}
+.book-title{font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.book-meta{font-size:10px;color:var(--muted);margin-top:2px}
+.book-act{display:flex;gap:3px;flex-shrink:0}
+.book-act button{padding:4px 8px;font-size:10px;border-radius:2px}
+
+.autosave{font-size:11px;color:var(--green);padding:3px 14px;flex-shrink:0;min-height:20px}
+
+.footer{background:var(--mint);padding:9px 14px;flex-shrink:0;display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+.fbtn{padding:6px 12px;font-size:11px;font-weight:700;border-radius:3px;min-height:30px}
+.fbtn.sage{background:var(--sage);color:var(--forest)}.fbtn.sand{background:var(--sand);color:var(--text)}
+.fbtn.obs{background:#3a5c4a;color:var(--obs-fg)}.fbtn.notion{background:#000;color:#fff}
+.fbtn.gdoc{background:#1a73e8;color:#fff}.fbtn.html{background:#d97706;color:#fff}
+.fbtn.teal{background:var(--teal);color:#fff}.fbtn:hover{filter:brightness(1.1)}.fbtn:disabled{opacity:.45;cursor:not-allowed}
+
+.ai-toggle{background:var(--forest);display:flex;flex-shrink:0}
+.ai-tab{flex:1;text-align:center;padding:10px;color:var(--teal-p);font-size:11px;font-weight:700;cursor:pointer}
+.ai-tab.on{background:var(--teal-d);color:#fff}
+.ai-tab:hover:not(.on){color:#fff}
+
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:none;align-items:flex-start;justify-content:center;padding:30px 16px;overflow-y:auto}
+.modal-bg.on{display:flex}
+.modal{background:var(--bg);border-radius:6px;max-width:560px;width:100%;margin:auto}
+.modal.wide{max-width:760px}
+.modal-hd{background:var(--forest);color:#fff;padding:10px 16px;font-size:13px;font-weight:700;display:flex;align-items:center;border-radius:6px 6px 0 0}
+.modal-hd-title{flex:1}
+.modal-close{background:var(--teal-d);color:#fff;padding:4px 10px;border-radius:3px;font-size:11px}
+.modal-bd{padding:14px 16px}
+.modal-bd label{display:block;font-size:11px;font-weight:700;color:var(--teal-d);margin:9px 0 3px}
+.modal-bd label:first-child{margin-top:0}
+.modal-bd input,.modal-bd select,.modal-bd textarea{width:100%;padding:6px 9px;border:1px solid var(--teal-p);border-radius:2px;background:#fff;font-size:12px}
+.modal-bd input:focus,.modal-bd select:focus,.modal-bd textarea:focus{outline:none;border-color:var(--teal)}
+.modal-bd .save{background:var(--teal);color:#fff;padding:7px 22px;border-radius:3px;font-weight:700;font-size:12px;margin-top:12px}
+.modal-bd .save:hover{background:var(--teal-d)}
+
+.hist-list{max-height:60vh;overflow-y:auto}
+.hist-item{padding:8px 11px;background:#fff;border:1px solid var(--mint);border-radius:3px;margin-bottom:4px;cursor:pointer;font-size:11px}
+.hist-item:hover{border-color:var(--teal);background:var(--mint)}
+.hist-title{font-weight:700;color:var(--text);margin-bottom:2px}
+.hist-meta{color:var(--muted);font-size:10px}
+
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--forest);color:#fff;padding:8px 16px;border-radius:4px;font-size:12px;z-index:100;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+
+.meta-box{background:#fff;border:1px solid var(--mint);padding:8px 12px;border-radius:3px;margin-top:8px;font-size:11px;display:flex;gap:10px;align-items:flex-start}
+.meta-thumb{width:80px;aspect-ratio:16/9;object-fit:cover;border-radius:2px;flex-shrink:0}
+.meta-info{flex:1;min-width:0}.meta-info b{color:var(--forest);display:block;margin-bottom:2px}.meta-info span{color:var(--muted)}
+
+.search-results{margin-top:12px;max-height:55vh;overflow-y:auto}
+.search-item{display:flex;gap:10px;padding:8px;border:1px solid var(--mint);border-radius:3px;margin-bottom:5px;cursor:pointer;font-size:12px}
+.search-item:hover{border-color:var(--teal);background:var(--mint)}
+.search-thumb{width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:2px;flex-shrink:0;background:var(--sand)}
+.search-body{flex:1;min-width:0}.search-title{font-weight:700;color:var(--text);margin-bottom:3px}.search-meta{font-size:10px;color:var(--muted)}
+
+.prompt-list{max-height:50vh;overflow-y:auto;margin-bottom:10px}
+.prompt-row{padding:7px 10px;background:#fff;border:1px solid var(--mint);border-radius:3px;margin-bottom:3px;display:flex;align-items:center;gap:6px;font-size:12px}
+.prompt-row .pname{flex:1;cursor:pointer}.prompt-row .pcat{color:var(--muted);font-size:10px;margin-left:4px}
+.prompt-row button{padding:3px 8px;font-size:10px;border-radius:2px}
+
+.admin-banner{background:var(--sand);color:var(--text);padding:6px 14px;font-size:11px;font-weight:700;text-align:center;border-bottom:1px solid #c8b986;flex-shrink:0}
+.verify-banner{background:#fdf4e6;color:#86603a;padding:7px 14px;font-size:11px;text-align:center;border-bottom:1px solid #f0d09a;flex-shrink:0;animation:blink 1.4s ease-in-out infinite}
+.verify-banner b{color:var(--forest)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.55}}
+.teacher-notice{background:#fdf4e6;color:#86603a;padding:8px 14px;font-size:11px;text-align:center;border-bottom:1px solid #f0d09a;flex-shrink:0;cursor:pointer}
+.teacher-notice:hover{background:#fae5c5}
+.teacher-notice b{color:var(--forest)}
+.verify-list-item{padding:9px 11px;background:#fff;border:1px solid var(--mint);border-radius:3px;margin-bottom:5px;display:flex;gap:8px;align-items:center;font-size:11px}
+.verify-list-item .vinfo{flex:1}
+.verify-list-item .vname{font-weight:700;color:var(--text)}
+.verify-list-item .vmeta{font-size:10px;color:var(--muted);margin-top:2px}
+.verify-list-item button{padding:5px 10px;font-size:10px;border-radius:3px}
+
+@media print{.hd,.urlbar,.optbar,.tabs,.footer,.statusbar,.paste-area,.ai-toggle,.autosave,.admin-banner{display:none !important}.tab-body{border:none;margin:0;padding:0}body,.app{background:#fff}}
+@media(max-width:680px){.hd-title{font-size:12px}.urlbar-row{flex-direction:column}.footer,.tabs{justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap}.fbtn,.tab{flex-shrink:0}.chap-layout{flex-direction:column}.chap-toc{width:100%;border-right:none;border-bottom:1px solid var(--mint);padding-right:0;padding-bottom:8px;max-height:200px}}
+</style>
+</head>
+<body>
+
+<!-- ====== 로그인 ====== -->
+<div id="login">
+  <div class="lbox">
+    <div class="llogo">🎬</div>
+    <div style="text-align:center;font-size:16px;font-weight:700;color:var(--forest);margin-bottom:3px">YouTube 분석기</div>
+    <div class="lsub">로그인하시면 바로 분석할 수 있어요</div>
+
+    <!-- 구글 로그인 (호스팅 환경에서만 작동) -->
+    <div id="google-btn-wrap" style="margin-bottom:14px;text-align:center"></div>
+    <div id="google-fallback" style="display:none;margin-bottom:14px;padding:10px 12px;background:#fdf4e6;border:1px solid #f0d09a;border-radius:5px;font-size:11px;color:#86603a;line-height:1.55">
+      🚧 구글 로그인은 호스팅 환경(https://)에서만 작동합니다.<br>로컬 파일로 실행 중이라 임시로 비활성화. 호스팅 후 자동 활성화됩니다.
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><div style="flex:1;height:1px;background:var(--teal-p)"></div><span style="font-size:10px;color:var(--muted)">또는</span><div style="flex:1;height:1px;background:var(--teal-p)"></div></div>
+
+    <div class="ltabs">
+      <div class="ltab on" data-t="code" onclick="lTab('code')">6자리 코드</div>
+      <div class="ltab" data-t="idpw" onclick="lTab('idpw')">아이디/비밀번호</div>
+    </div>
+
+    <!-- 6자리 코드 -->
+    <div class="lsec on" id="lsec-code">
+      <label class="lbl">학원에서 받은 6자리 숫자</label>
+      <div class="lcode-input" id="lcode-input"></div>
+      <div class="lmsg" id="lcode-msg"></div>
+      <div class="llink" style="margin-top:14px;font-size:10px;color:#aaa">학생·선생님·원장님·관리자 모두 같은 6자리 형식</div>
+    </div>
+
+    <!-- ID/PW -->
+    <div class="lsec" id="lsec-idpw">
+      <div id="idpw-login">
+        <label class="lbl">아이디</label>
+        <input type="text" id="li-id" class="lipt" placeholder="아이디" autocomplete="username">
+        <label class="lbl">비밀번호</label>
+        <input type="password" id="li-pw" class="lipt" placeholder="비밀번호" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+        <button class="lbtn" onclick="doLogin()">로그인</button>
+        <div class="lmsg" id="li-msg"></div>
+        <div class="llink" onclick="lSwitch('signup')">처음이신가요? <span>회원가입 →</span></div>
+      </div>
+      <div id="idpw-signup" style="display:none">
+        <label class="lbl">아이디 (6자 이상)</label>
+        <input type="text" id="ls-id" class="lipt" autocomplete="username">
+        <label class="lbl">이름</label>
+        <input type="text" id="ls-name" class="lipt">
+        <label class="lbl">비밀번호 (6자 이상)</label>
+        <input type="password" id="ls-pw" class="lipt" autocomplete="new-password">
+        <label class="lbl">비밀번호 확인</label>
+        <input type="password" id="ls-pw2" class="lipt" autocomplete="new-password" onkeydown="if(event.key==='Enter')doSignup()">
+        <button class="lbtn" onclick="doSignup()">가입하기</button>
+        <div class="lmsg" id="ls-msg"></div>
+        <div class="llink" onclick="lSwitch('login')">이미 회원이신가요? <span>로그인 →</span></div>
+      </div>
+    </div>
+
+    <div class="ladmin" onclick="adminLoginPrompt()">서버 관리자 로그인 →</div>
+  </div>
+</div>
+
+<!-- ====== 메인 ====== -->
+<div id="main">
+<div class="app">
+
+<div class="admin-banner" id="admin-banner" style="display:none">🛠️ 관리자 모드 — API 키 관리 및 모든 기능 사용 가능</div>
+<div class="verify-banner" id="verify-banner" style="display:none">🙏 <b>담당 선생님께 등록을 부탁드려요</b> — 이름·학교·학년을 선생님께서 확인해 주시면 본 등록이 완료됩니다 (지금도 모든 기능 사용 가능)<span id="verify-days"></span></div>
+<div class="teacher-notice" id="teacher-notice" style="display:none" onclick="openVerifyModal()">⚠️ <b>본인 확인이 필요한 학생이 <span id="pending-count">0</span>명 있어요</b> — 클릭해서 확인 →</div>
+
+<div class="hd">
+  <div class="hd-title">YouTube 분석기</div>
+  <span class="user-chip" id="user-chip"></span>
+  <button class="hd-btn sand" onclick="openBookletTab()">📚 내 서재</button>
+  <button class="hd-btn alt" onclick="openMobile()">📱 모바일</button>
+  <button class="hd-btn sand" onclick="openQR()">📱 QR</button>
+  <div class="hd-spacer"></div>
+  <div class="fs-group">
+    <button class="fs-btn" onclick="changeFs(-1)">A-</button>
+    <button class="fs-btn" onclick="changeFs(1)">A+</button>
+    <span class="fs-display">A <span id="fs-num">14</span></span>
+  </div>
+  <button class="hd-btn ghost" onclick="openHistory()">History</button>
+  <button class="hd-btn" onclick="openSettings()">Settings</button>
+  <button class="hd-btn alt" onclick="logout()">로그아웃</button>
+</div>
+
+<div class="urlbar">
+  <div class="urlbar-label">YouTube URL</div>
+  <div class="urlbar-row">
+    <input type="text" id="url" class="url" placeholder="https://www.youtube.com/watch?v=..." onkeydown="if(event.key==='Enter')runAnalyze()">
+    <button class="btn-go" id="btn-analyze" onclick="runAnalyze()">Analyze</button>
+    <label style="font-size:11px;color:var(--teal-d);font-weight:700;align-self:center">저장 폴더:</label>
+    <select id="save-folder"></select>
+    <button class="btn-save" onclick="saveCurrentToFolder()">💾 저장</button>
+    <button class="btn-search" onclick="openSearch()">🔍 영상 검색</button>
+  </div>
+  <div id="meta-box-wrap"></div>
+</div>
+
+<div class="optbar">
+  <label>AI:</label><select id="opt-provider"><option>Claude</option><option>ChatGPT</option><option>Gemini</option></select>
+  <label>모델:</label><select id="opt-model"></select>
+  <label>분석유형:</label><select id="opt-prompt"></select>
+  <button class="opt-edit" onclick="openPromptManage()">편집</button>
+  <label>과목:</label>
+  <select id="opt-subject"><option value="">과목 선택</option><option>국어</option><option>영어</option><option>수학</option><option>사회</option><option>과학</option><option>한국사</option><option>역사</option><option>경제</option><option>정치</option><option>교양</option><option>자기계발</option><option>종교</option><option>뉴스/시사</option><option>기타</option></select>
+</div>
+
+<div class="autosave" id="autosave"></div>
+
+<div class="statusbar">
+  <div class="status-text" id="status">YouTube URL을 입력하고 Analyze를 누르세요.</div>
+  <div class="progress" id="progress"></div>
+</div>
+
+<div class="paste-area" id="paste">
+  <div class="hint">자막을 자동으로 가져올 수 없어요. <b>YouTube에서 자막을 복사해 붙여넣으세요.</b> (영상 더보기 → 스크립트 표시 → 전체 선택·복사)</div>
+  <textarea id="paste-box" placeholder="여기에 자막 텍스트를 붙여넣으세요..."></textarea>
+  <div class="row">
+    <button class="btn primary" onclick="resumeWithPaste()">분석 시작</button>
+    <button class="btn" onclick="cancelPaste()">취소</button>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab on" data-tab="ai" onclick="selTab('ai')">AI Analysis</button>
+  <button class="tab" data-tab="ts" onclick="selTab('ts')">Transcript</button>
+  <button class="tab" data-tab="obs" onclick="selTab('obs')">Obsidian</button>
+  <button class="tab" data-tab="htm" onclick="selTab('htm')">🌐 HTML 보기</button>
+  <button class="tab" data-tab="tl" onclick="selTab('tl')">⏱ 타임라인</button>
+  <button class="tab" data-tab="ch" onclick="selTab('ch')">📖 챕터</button>
+  <button class="tab" data-tab="bk" onclick="selTab('bk')">📚 내 책자</button>
+</div>
+
+<div class="tab-body" id="tab-ai"><div class="md" id="ai-content"></div></div>
+<div class="tab-body" id="tab-ts" style="display:none"><div class="ts-search"><label>Search:</label><input type="text" id="ts-search-input" placeholder="자막에서 찾기..." oninput="filterTranscript()"></div><div class="ts-content" id="ts-content"></div></div>
+<div class="tab-body obs" id="tab-obs" style="display:none"><div class="obs-content" id="obs-content"></div></div>
+<div class="tab-body" id="tab-htm" style="display:none"><iframe class="html-frame" id="html-frame" srcdoc=""></iframe></div>
+<div class="tab-body" id="tab-tl" style="display:none">
+  <div class="timeline-wrap"><div class="timeline-info" id="tl-info"></div><div class="timeline-bar" id="tl-bar" style="display:none"></div><div class="timeline-list" id="tl-list"></div></div>
+</div>
+<div class="tab-body" id="tab-ch" style="display:none">
+  <div class="chap-layout"><div class="chap-toc" id="chap-toc"></div><div class="chap-content" id="chap-content"></div></div>
+</div>
+<div class="tab-body" id="tab-bk" style="display:none">
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><h2 style="font-size:14px;color:var(--teal-d);flex:1" id="book-title-disp">📚 나만의 분석 책자</h2>
+    <button class="btn-mini" onclick="editBookTitle()">제목 수정</button>
+    <button class="btn-mini" onclick="exportBookHTML()">📚 책자 HTML</button>
+    <button class="btn-mini" onclick="clearBook()">삭제</button></div>
+  <div class="book-list" id="book-list"></div>
+</div>
+
+<div class="footer">
+  <button class="fbtn sage" onclick="copyTab('ai')">📋 복사 AI</button>
+  <button class="fbtn sage" onclick="copyTab('ts')">📋 복사 자막</button>
+  <button class="fbtn sand" onclick="copyTab('obs')">📝 Obsidian 복사</button>
+  <button class="fbtn obs" onclick="sendObsidian()">Obsidian 보내기</button>
+  <button class="fbtn notion" onclick="exportNotion()">Notion</button>
+  <button class="fbtn gdoc" onclick="exportGDocs()">Google Docs</button>
+  <button class="fbtn html" onclick="exportHTMLFile()">💾 HTML 저장</button>
+  <button class="fbtn sage" onclick="saveMDFile()">📥 MD 저장</button>
+  <button class="fbtn teal" onclick="addToBook()">📚 책자에 추가</button>
+</div>
+
+<div class="ai-toggle">
+  <div class="ai-tab on" data-prov="Claude" onclick="selProvFooter(this)">Claude</div>
+  <div class="ai-tab" data-prov="ChatGPT" onclick="selProvFooter(this)">ChatGPT</div>
+  <div class="ai-tab" data-prov="Gemini" onclick="selProvFooter(this)">Gemini</div>
+</div>
+</div>
+</div>
+
+<!-- 모달들 -->
+<div class="modal-bg" id="modal-settings"><div class="modal"><div class="modal-hd"><div class="modal-hd-title">Settings</div><button class="modal-close" onclick="closeModal('settings')">Close</button></div>
+<div class="modal-bd">
+  <!-- 일반 사용자: API 키 입력란 없음. 관리자만 보임 -->
+  <div id="set-admin-keys" style="display:none">
+    <div style="background:var(--sand);padding:8px 12px;border-radius:4px;font-size:11px;color:var(--text);margin-bottom:10px">🛠️ 관리자 전용 — 외부 사용자에게 노출되지 않습니다</div>
+    <label>Claude API Key</label><input type="password" id="set-claude" placeholder="sk-ant-...">
+    <div style="font-size:10px;color:var(--muted);margin-top:2px"><a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a></div>
+    <label>ChatGPT API Key</label><input type="password" id="set-openai" placeholder="sk-...">
+    <label>Gemini API Key</label><input type="password" id="set-gemini" placeholder="AIza...">
+    <label>YouTube Data API Key (영상 검색용)</label><input type="password" id="set-yt-key" placeholder="AIza...">
+    <label>서버 URL (호스팅 시)</label><input type="text" id="set-server" placeholder="https://api.your-domain.com">
+    <label>Google OAuth 클라이언트 ID (구글 로그인용)</label><input type="text" id="set-google-cid" placeholder="xxxxx.apps.googleusercontent.com">
+    <div style="font-size:10px;color:var(--muted);margin-top:2px"><a href="https://console.cloud.google.com/apis/credentials" target="_blank">console.cloud.google.com</a> → OAuth 2.0 클라이언트 ID → 승인된 JS 출처에 사이트 도메인 등록</div>
+  </div>
+  <div id="set-user-info" style="display:none">
+    <div style="background:var(--mint);padding:10px 12px;border-radius:4px;font-size:11px;color:var(--text)">
+      API 키는 학원 본점에서 관리합니다. 별도 입력이 필요하지 않습니다.
+    </div>
+    <label>내 정보</label><div id="my-info" style="background:#fff;border:1px solid var(--teal-p);padding:9px 12px;border-radius:3px;font-size:11px"></div>
+  </div>
+  <label>Transcript Language</label><select id="set-lang"><option value="ko,en">한국어 우선 → 영어</option><option value="en,ko">영어 우선 → 한국어</option><option value="ko">한국어만</option><option value="en">영어만</option></select>
+  <label>Max Tokens</label><select id="set-tokens"><option value="2500" selected>2500 (표준)</option><option value="2000">2000</option><option value="4000">4000</option><option value="8000">8000</option></select>
+  <label>저장 폴더 (콤마 구분)</label><input type="text" id="set-folders" placeholder="기본, 학원, 강의">
+  <button class="save" onclick="saveSettings()">Save</button>
+</div></div></div>
+
+<div class="modal-bg" id="modal-history"><div class="modal"><div class="modal-hd"><div class="modal-hd-title">Analysis History</div><button class="modal-close" onclick="closeModal('history')">Close</button></div>
+<div class="modal-bd"><div class="hist-list" id="hist-list"></div><button class="save" style="background:var(--red)" onclick="clearAllHistory()">전체 삭제</button></div></div></div>
+
+<div class="modal-bg" id="modal-search"><div class="modal wide"><div class="modal-hd"><div class="modal-hd-title">🔍 키워드로 YouTube 영상 검색</div><button class="modal-close" onclick="closeModal('search')">Close</button></div>
+<div class="modal-bd"><label>검색어</label><div style="display:flex;gap:6px"><input type="text" id="search-q" onkeydown="if(event.key==='Enter')doSearch()"><button class="save" style="margin-top:0" onclick="doSearch()">검색</button></div><div id="search-msg" style="font-size:11px;color:var(--muted);margin-top:6px"></div><div class="search-results" id="search-results"></div></div></div></div>
+
+<div class="modal-bg" id="modal-prompts"><div class="modal wide"><div class="modal-hd"><div class="modal-hd-title">✏️ 분석유형 편집</div><button class="modal-close" onclick="closeModal('prompts')">Close</button></div>
+<div class="modal-bd"><div class="prompt-list" id="prompt-list"></div>
+<button class="save" onclick="newPrompt()">+ 새 프롬프트</button>
+<button class="save" style="background:var(--muted);margin-left:6px" onclick="restorePrompts()">기본 복원</button>
+<div id="prompt-edit" style="display:none;margin-top:14px;border-top:1px solid var(--mint);padding-top:10px">
+<label>이름</label><input type="text" id="pe-name"><label>카테고리</label><input type="text" id="pe-cat">
+<label>키워드 (콤마 구분)</label><input type="text" id="pe-kw">
+<label>내용 ({title} {channel} {transcript} 자동 치환)</label>
+<textarea id="pe-content" rows="10" style="font-family:'Consolas',monospace;font-size:11px"></textarea>
+<button class="save" onclick="savePrompt()">저장</button>
+<button class="save" style="background:var(--red);margin-left:6px" onclick="deletePrompt()">삭제</button>
+</div></div></div></div>
+
+<div class="modal-bg" id="modal-qr"><div class="modal"><div class="modal-hd"><div class="modal-hd-title">📱 모바일/QR로 보기</div><button class="modal-close" onclick="closeModal('qr')">Close</button></div><div class="modal-bd" id="qr-body"></div></div></div>
+
+<!-- 학생 본인 확인 모달 (선생님/관리자 전용) -->
+<div class="modal-bg" id="modal-verify"><div class="modal wide"><div class="modal-hd"><div class="modal-hd-title">👥 학생 본인 확인 (yuv3.1 §4-4)</div><button class="modal-close" onclick="closeModal('verify')">Close</button></div>
+<div class="modal-bd">
+  <div style="background:var(--mint);padding:10px 12px;border-radius:4px;font-size:11px;margin-bottom:10px;line-height:1.6">
+    <b>학생이 처음 PIN으로 로그인하면 임시 등록 상태가 됩니다.</b><br>
+    이름·학교·학년을 확인하시고 [본인 확인 완료]를 눌러주세요. 10일 유예 동안은 미확인 상태에서도 모든 기능 사용 가능합니다.
+  </div>
+  <div id="verify-list" style="max-height:55vh;overflow-y:auto"></div>
+  <div id="verify-empty" style="text-align:center;color:var(--muted);padding:18px;font-size:11px">본인 확인 대기 학생이 없어요</div>
+</div></div></div>
+
+<!-- 관리자 로그인 모달 -->
+<div class="modal-bg" id="modal-admin"><div class="modal"><div class="modal-hd"><div class="modal-hd-title">🛠️ 서버 관리자 로그인</div><button class="modal-close" onclick="closeModal('admin')">Close</button></div>
+<div class="modal-bd">
+  <div id="admin-init" style="display:none">
+    <div style="background:var(--mint);padding:10px 12px;border-radius:4px;font-size:11px;margin-bottom:10px">
+      <b>관리자 첫 등록</b><br>이 PC에서 관리자 아이디와 비밀번호를 설정합니다. 한 번 설정 후 변경하려면 같은 비밀번호로 다시 들어와야 해요.
+    </div>
+    <label>관리자 아이디</label><input type="text" id="ai-id" placeholder="예: yeon">
+    <label>관리자 비밀번호 (6자 이상)</label><input type="password" id="ai-pw" placeholder="비밀번호" autocomplete="new-password">
+    <label>비밀번호 확인</label><input type="password" id="ai-pw2" placeholder="다시 입력" autocomplete="new-password" onkeydown="if(event.key==='Enter')doAdminInit()">
+    <button class="save" onclick="doAdminInit()">관리자 등록</button>
+    <div class="lmsg" id="ai-msg"></div>
+  </div>
+  <div id="admin-login" style="display:none">
+    <label>관리자 아이디</label><input type="text" id="al-id" autocomplete="username">
+    <label>관리자 비밀번호</label><input type="password" id="al-pw" autocomplete="current-password" onkeydown="if(event.key==='Enter')doAdminLogin()">
+    <button class="save" onclick="doAdminLogin()">로그인</button>
+    <div class="lmsg" id="al-msg"></div>
+    <div class="llink" style="font-size:10px;margin-top:14px;color:var(--muted);cursor:default">관리자 등록은 본인 PC에서 한 번 하면 영구 유지됩니다. 외부 PC에는 별도 등록 필요.</div>
+  </div>
+</div></div></div>
+
+<script>
+// ===========================================================================
+// 🚧 TODO[YEON-HOST] 마커 7곳 (yuv3.1 §7)
+// 1. 자동 백엔드 탐색 IIFE (§6-2) — 아래
+// 2. AI 호출 stub (callAIServer 함수)
+// 3. 데이터 푸시 stub (saveToHistory)
+// 4. 데이터 풀 stub (loadHistory)
+// 5. setInterval 자동 동기화 (10분)
+// 6. IndexedDB 마이그레이션 (localStorage → IndexedDB)
+// 7. /api/health 헬스체크
+// ===========================================================================
+
+// ===== 자동 백엔드 탐색 (yuv3.1 §6-2 표준 IIFE) =====
+(function autoDetectBackend(){
+  if (location.protocol === 'file:' || location.hostname === 'localhost' ||
+      location.hostname === '127.0.0.1' || location.hostname.endsWith('.local')) {
+    window.YEON_HOSTED = false; return;
+  }
+  window.YEON_HOSTED = true;
+  var domain = location.hostname.replace(/^www\./, '');
+  var candidates = [location.origin + '/api', 'https://api.' + domain, 'https://' + domain + '/api'];
+  // 🚧 TODO[YEON-HOST]: /api/health 헬스체크 (§6-2)
+  Promise.any(candidates.map(function(url){
+    return fetch(url + '/health').then(function(r){if(!r.ok)throw 0;return url;});
+  })).then(function(base){window.YEON_BACKEND_BASE = base; console.log('[YEON] 백엔드 연결:', base);})
+    .catch(function(){console.log('[YEON] 백엔드 미발견 — 폴백');});
+})();
+
+// ===== 자동 업데이트 시스템 (yuv3.1 §18) =====
+const VERSION_CHECK_INTERVAL = 5 * 60 * 1000;
+let currentVersion = window.YEON_BUILD_VERSION || 'dev';
+let _pendingUpdate = false;
+async function checkVersion() {
+  if(!window.YEON_HOSTED) return;
+  try {
+    const r = await fetch('/version.json?t=' + Date.now(), { cache: 'no-cache' });
+    const j = await r.json();
+    if (j.version !== currentVersion) {
+      _pendingUpdate = true;
+      if (j.force) { showToast('보안 업데이트 적용 중…','update-ready'); setTimeout(()=>location.reload(), 1000); }
+      else { showToast('새 버전이 준비됐어요 ✨','update-ready'); scheduleSoftReload(); }
+    }
+  } catch(_) {}
+}
+function scheduleSoftReload() {
+  let lastActivity = Date.now();
+  ['click','keydown','touchstart'].forEach(ev => window.addEventListener(ev, () => lastActivity = Date.now()));
+  const tick = setInterval(() => {
+    const idle = Date.now() - lastActivity > 30000;
+    const isInput = ['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);
+    if (idle && !isInput) { clearInterval(tick); showToast('새 버전 적용됐어요 ✨','update-ready', 3000); setTimeout(() => location.reload(), 600); }
+  }, 5000);
+}
+function showToast(m, k, ms){return toast(m);} // alias for §18 호환
+if(window.YEON_HOSTED){ setInterval(checkVersion, VERSION_CHECK_INTERVAL); checkVersion(); }
+
+// 🚧 TODO[YEON-HOST]: Service Worker 등록 (호스팅 시 sw.js 별도 파일로)
+if('serviceWorker' in navigator && window.YEON_HOSTED){
+  navigator.serviceWorker.register('/sw.js').catch(()=>{});
+}
+// 🚧 TODO[YEON-HOST]: 10분마다 데이터 동기화
+if(window.YEON_HOSTED){ setInterval(()=>{ /* push/pull stub */ }, 10*60*1000); }
+
+// ===== Storage Keys (yuv3.1 §3-5 통합 계정 컬렉션 이름) =====
+const LS={
+  CFG:'yt_full_cfg', HIST:'yt_full_hist', BOOK:'yt_full_book', PROMPTS:'yt_full_prompts',
+  USER:'yt_full_user', LOCK:'yt_full_lock', ADMIN:'yt_full_admin',
+  ACCOUNTS:'y_accounts',          // yuv3.1 §3-1 단일 진실원
+  CHANGES:'y_account_changes',    // yuv3.1 §3-4 변경 이력 (불변 로그)
+  USAGE:'y_usage_events',         // yuv3.1 §3-5 사용 이벤트
+  APPS:'y_apps_registered',       // yuv3.1 §3-5 앱 등록
+  AUTH_ATTEMPTS:'y_auth_attempts',// yuv3.1 §3-5 5회 잠금
+};
+
+const MODELS={
+  Claude:[['Haiku (빠름·저렴)','claude-haiku-4-5-20251001'],['Sonnet (균형)','claude-sonnet-4-6'],['Opus (최고품질)','claude-opus-4-6']],
+  ChatGPT:[['GPT-4o mini','gpt-4o-mini'],['GPT-4o','gpt-4o'],['GPT-4 Turbo','gpt-4-turbo']],
+  Gemini:[['Gemini 2.0 Flash','gemini-2.0-flash'],['Gemini 1.5 Pro','gemini-1.5-pro'],['Gemini 1.5 Flash','gemini-1.5-flash']],
+};
+
+const DEFAULT_PROMPTS=[
+  {id:'p-basic',builtin:true,name:'[기본] 기본 분석',category:'기본',keywords:[],content:
+`영상 제목: {title}
+채널: {channel}
+자막:
+{transcript}
+
+한국어로 분석해 주세요. 타임스탬프는 [MM:SS] 형식.
+
+## 핵심 요약
+(3~5문장)
+
+## 핵심 포인트
+- [타임스탬프] 포인트
+
+## 주제별 상세 분석
+### 주제1
+
+## 인사이트 & 적용 방법
+
+## 더 생각해볼 질문`},
+  {id:'p-student',builtin:true,name:'[학생] 학생용 정리',category:'학생',keywords:['학생','교과서','수능'],content:
+`영상: {title}
+{transcript}
+
+학생이 시험과 학습에 활용할 수 있도록 정리.
+
+## 📌 한 줄 요약
+## 📝 꼭 알아야 할 핵심
+- [타임스탬프] 핵심
+## 💡 쉬운 예시·비유
+## 🎯 시험에 나올 만한 포인트
+## ❓ 스스로 점검 질문 3개`},
+  {id:'p-exam',builtin:true,name:'[학생] 시험 대비',category:'학생',keywords:['시험','기출','모의고사','수능'],content:
+`{title}
+{transcript}
+
+## ⭐ 시험 직전 핵심 5개
+## 📋 외워야 할 공식·개념
+## 🎯 출제 가능성 높은 부분
+- [타임스탬프]
+## ❓ 셀프 체크 5문제
+## ⚠️ 헷갈리기 쉬운 부분`},
+  {id:'p-lecture',builtin:true,name:'[교육] 강의/교육',category:'교육',keywords:['강의','교육','수업','튜토리얼','강좌'],content:
+`강의: {title}
+{transcript}
+
+## 강의 핵심 개념
+## 개념별 설명
+### 개념1 [타임스탬프]
+## 중요 예시
+## 핵심 공식/법칙
+## 복습 질문
+## 실천 과제`},
+  {id:'p-news',builtin:true,name:'[정보] 뉴스/시사',category:'정보',keywords:['뉴스','시사','정치','경제','사회','속보'],content:
+`뉴스: {title}
+{transcript}
+
+## 핵심 내용 (3줄)
+## 주요 사실관계
+- [타임스탬프]
+## 관련 배경
+## 다양한 시각
+### 긍정적
+### 비판적
+## 향후 전망`},
+  {id:'p-interview',builtin:true,name:'[정보] 인터뷰/대담',category:'정보',keywords:['인터뷰','대담','대화','토크'],content:
+`인터뷰: {title}
+{transcript}
+
+## 인터뷰이 소개
+## 주요 발언
+- [타임스탬프]
+## 인사이트 & 명언
+## 주제별 Q&A
+## 핵심 메시지`},
+  {id:'p-sermon',builtin:true,name:'[종교] 설교/강연',category:'종교',keywords:['설교','강연','예배','말씀','성경'],content:
+`설교: {title}
+{transcript}
+
+## 중심 메시지
+## 본문 & 핵심 구절
+- [타임스탬프]
+## 주요 포인트
+## 예화
+## 적용 & 결단`},
+];
+
+let state={
+  cfg:loadCfg(),prompts:loadPrompts(),book:loadBook(),
+  meta:null,transcript:[],analysis:'',obsidian:'',
+  pendingVid:null,provider:'Claude',model:'',selectedPromptId:'p-basic',promptEditId:null,
+  user:null,authMode:null,
+};
+
+function loadCfg(){
+  try{const r=localStorage.getItem(LS.CFG);if(r)return JSON.parse(r);}catch(e){}
+  // 이전 키 마이그레이션
+  const LEGACY=['yt_cfg_v3','yt_exe_cfg','yeon_youtube_analyzer_v1','yt_yt_v2_cfg','yeon_yt_v2_cfg','yeon_yt_yuv3_cfg'];
+  for(const k of LEGACY){try{const r=localStorage.getItem(k);if(r){const o=JSON.parse(r);
+    const m={claudeKey:o.claudeKey||o.apiKey||o.api_key||'',openaiKey:o.openaiKey||o.openai_key||'',geminiKey:o.geminiKey||o.gemini_key||'',ytKey:o.ytKey||'',serverUrl:o.serverUrl||'',lang:o.lang||'ko,en',maxTokens:o.maxTokens||2500,fontSize:o.fontSize||14,folders:o.folders||'기본,학원,강의,시험'};
+    if(m.claudeKey||m.openaiKey||m.geminiKey){setTimeout(()=>toast('이전 설정에서 API 키를 가져왔어요 ✅'),900);localStorage.setItem(LS.CFG,JSON.stringify(m));return m;}}}catch(e){}}
+  return {claudeKey:'',openaiKey:'',geminiKey:'',ytKey:'',serverUrl:'',googleClientId:'',lang:'ko,en',maxTokens:2500,fontSize:14,folders:'기본,학원,강의,시험'};
+}
+function saveCfg(){localStorage.setItem(LS.CFG,JSON.stringify(state.cfg));document.documentElement.style.setProperty('--fs',state.cfg.fontSize+'px');$('fs-num').textContent=state.cfg.fontSize;}
+function loadPrompts(){try{const r=localStorage.getItem(LS.PROMPTS);if(r)return JSON.parse(r);}catch(e){}return JSON.parse(JSON.stringify(DEFAULT_PROMPTS));}
+function savePrompts(){localStorage.setItem(LS.PROMPTS,JSON.stringify(state.prompts));}
+function loadHist(){try{return JSON.parse(localStorage.getItem(LS.HIST)||'[]');}catch(e){return[];}}
+function saveHist(h){localStorage.setItem(LS.HIST,JSON.stringify(h.slice(0,50)));}
+function loadBook(){try{const r=localStorage.getItem(LS.BOOK);if(r)return JSON.parse(r);}catch(e){}return {title:'나만의 분석 책자',items:[]};}
+function saveBook(){localStorage.setItem(LS.BOOK,JSON.stringify(state.book));}
+function loadUser(){try{return JSON.parse(localStorage.getItem(LS.USER)||'null');}catch(e){return null;}}
+function saveUser(u){if(u)localStorage.setItem(LS.USER,JSON.stringify(u));else localStorage.removeItem(LS.USER);}
+function loadAccts(){
+  try{
+    let a=JSON.parse(localStorage.getItem(LS.ACCOUNTS)||'null');
+    if(a)return a;
+    // 이전 키 마이그레이션
+    const legacy=localStorage.getItem('yt_full_accts');
+    if(legacy){a=JSON.parse(legacy);localStorage.setItem(LS.ACCOUNTS,JSON.stringify(a));return a;}
+  }catch(e){}
+  return {};
+}
+function saveAccts(a){localStorage.setItem(LS.ACCOUNTS,JSON.stringify(a));}
+// yuv3.1 §3-4 변경 이력 (불변 로그)
+function logAccountChange(user_uid, field, old_masked, new_masked, changed_by, branch_id){
+  let log=[];try{log=JSON.parse(localStorage.getItem(LS.CHANGES)||'[]');}catch(e){}
+  log.push({user_uid, y_user_no:null, field, old_value_masked:old_masked, new_value_masked:new_masked, changed_by, branch_id:branch_id||'', changed_at:new Date().toISOString()});
+  localStorage.setItem(LS.CHANGES, JSON.stringify(log.slice(-500))); // 최근 500개 유지
+}
+// yuv3.1 §3-5 사용 이벤트
+function logUsage(event, data){
+  let log=[];try{log=JSON.parse(localStorage.getItem(LS.USAGE)||'[]');}catch(e){}
+  log.push({event, data, user_uid:state.user?.id||'', y_user_no:state.user?.y_user_no||0, at:Date.now()});
+  localStorage.setItem(LS.USAGE, JSON.stringify(log.slice(-200)));
+}
+function loadAdmin(){try{return JSON.parse(localStorage.getItem(LS.ADMIN)||'null');}catch(e){return null;}}
+function saveAdmin(a){if(a)localStorage.setItem(LS.ADMIN,JSON.stringify(a));else localStorage.removeItem(LS.ADMIN);}
+function loadLock(){try{return JSON.parse(localStorage.getItem(LS.LOCK)||'{}');}catch(e){return{};}}
+function saveLock(l){localStorage.setItem(LS.LOCK,JSON.stringify(l));}
+
+function $(id){return document.getElementById(id);}
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200);}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function setStatus(m,k){const e=$('status');e.textContent=m;e.className='status-text'+(k?' '+k:'');}
+function setProgress(on){$('progress').className=on?'progress run':'progress';}
+function extractVid(u){for(const p of [/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/,/^([A-Za-z0-9_-]{11})$/]){const m=(u||'').match(p);if(m)return m[1];}return null;}
+function fmtTime(s){s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),ss=s%60;return h>0?`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`:`${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`;}
+function tsSecs(ts){const p=ts.split(':').map(Number);if(p.length===3)return p[0]*3600+p[1]*60+p[2];if(p.length===2)return p[0]*60+p[1];return 0;}
+function todayStr(){return new Date().toISOString().slice(0,10);}
+function autosave(m){$('autosave').textContent=m?'💾 '+m:'';if(m)setTimeout(()=>$('autosave').textContent='',4000);}
+async function hashPw(pw){const enc=new TextEncoder().encode(pw+'yeon-yt-salt-2026');const b=await crypto.subtle.digest('SHA-256',enc);return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('');}
+
+// ===== 로그인 =====
+function lTab(t){
+  document.querySelectorAll('.ltab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
+  document.querySelectorAll('.lsec').forEach(x=>x.classList.remove('on'));
+  $('lsec-'+t).classList.add('on');
+}
+function lSwitch(m){
+  $('idpw-login').style.display=m==='login'?'block':'none';
+  $('idpw-signup').style.display=m==='signup'?'block':'none';
+}
+
+// 6자리 코드
+function renderCodeDigits(){
+  const w=$('lcode-input');w.innerHTML='';
+  for(let i=0;i<6;i++){
+    const inp=document.createElement('input');inp.type='tel';inp.inputMode='numeric';inp.pattern='[0-9]*';inp.maxLength=1;inp.className='lc-digit';inp.dataset.idx=i;
+    inp.addEventListener('input',e=>{e.target.value=e.target.value.replace(/[^0-9]/g,'').slice(0,1);if(e.target.value){const n=e.target.parentElement.children[+e.target.dataset.idx+1];if(n)n.focus();else tryCode();}});
+    inp.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!e.target.value){const p=e.target.parentElement.children[+e.target.dataset.idx-1];if(p){p.focus();p.value='';}}});
+    inp.addEventListener('paste',e=>{e.preventDefault();const t=(e.clipboardData?.getData('text')||'').replace(/[^0-9]/g,'');const ds=$('lcode-input').children;for(let i=0;i<ds.length&&i<t.length;i++)ds[i].value=t[i];if(t.length>=ds.length)tryCode();});
+    w.appendChild(inp);
+  }
+  const lk=loadLock();
+  if(lk.code&&lk.code>Date.now()){renderLockMsg();}
+  else setTimeout(()=>w.firstChild?.focus(),100);
+}
+function renderLockMsg(){
+  const lk=loadLock();const left=Math.ceil((lk.code-Date.now())/1000);
+  if(left<=0){renderCodeDigits();return;}
+  const m=Math.floor(left/60),s=left%60;
+  $('lcode-msg').innerHTML=`🔒 5번 잘못 입력했어요.<br>${m>0?m+'분 ':''}${s}초 뒤에 다시 도전해 주세요.`;
+  $('lcode-msg').className='lmsg lock';
+  setTimeout(renderLockMsg,1000);
+}
+async function tryCode(){
+  const ds=$('lcode-input').children;const code=Array.from(ds).map(d=>d.value).join('');
+  if(code.length!==6)return;
+  $('lcode-msg').textContent='확인 중...';$('lcode-msg').className='lmsg';
+  const ok=await verifyCode(code);
+  if(ok.success){
+    const lk=loadLock();lk.code=0;lk.codeFails=0;saveLock(lk);
+    // yuv3.1 §4-4 학생 본인 확인 — 첫 PIN 인증 시 임시 등록
+    if(ok.user.role==='student'){
+      const accts=loadAccts();
+      const uid='student:'+code;
+      if(!accts[uid]){
+        accts[uid]={uid, y_user_no:ok.user.y_user_no, role:'student', name:ok.user.name, code, branch_id:ok.user.branch||'본점',
+          verification_status:'pending',
+          verification_grace_until: new Date(Date.now()+10*24*3600*1000).toISOString(),
+          last_login:new Date().toISOString(), created_at:new Date().toISOString()};
+        saveAccts(accts);
+        logAccountChange(uid,'created',null,null,'self',ok.user.branch);
+      } else {
+        accts[uid].last_login=new Date().toISOString();saveAccts(accts);
+      }
+      ok.user.verification_status=accts[uid].verification_status;
+      ok.user.verification_grace_until=accts[uid].verification_grace_until;
+    }
+    state.user={...ok.user,code,expiresAt:Date.now()+24*3600*1000};state.authMode=ok.user.role;saveUser(state.user);
+    logUsage('login',{role:state.user.role});
+    $('lcode-msg').textContent='✅ '+(ok.message||'환영합니다');$('lcode-msg').className='lmsg ok';
+    setTimeout(showMain,400);
+  } else {
+    const lk=loadLock();lk.codeFails=(lk.codeFails||0)+1;
+    if(lk.codeFails>=5){lk.code=Date.now()+5*60*1000;lk.codeFails=0;saveLock(lk);renderLockMsg();}
+    else {saveLock(lk);
+      Array.from(ds).forEach(d=>{d.classList.add('err');d.value='';});
+      $('lcode-msg').textContent=`코드가 맞지 않아요. (${5-lk.codeFails}회 남음)`;$('lcode-msg').className='lmsg err';
+      setTimeout(()=>{Array.from(ds).forEach(d=>d.classList.remove('err'));ds[0]?.focus();},500);
+    }
+  }
+}
+async function verifyCode(code){
+  if(state.cfg.serverUrl){
+    try{const r=await fetch(state.cfg.serverUrl+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})});
+      if(r.ok){const d=await r.json();return {success:true,user:{...d,code}};}}catch(e){}
+  }
+  // 폴백 데모 코드
+  const D={'822000':{role:'admin_remote',name:'서버 관리자',branch:'본점',y_user_no:0},'123400':{role:'branch_admin',name:'박미향 원장',branch:'삼산 연학원',y_user_no:100},'123450':{role:'teacher',name:'데모 선생님',branch:'본점',y_user_no:200},'100001':{role:'student',name:'데모 학생',branch:'본점',y_user_no:1001}};
+  const u=D[code];if(u)return {success:true,user:u,message:`환영합니다, ${u.name}님`};
+  return {success:false};
+}
+
+// ID/PW
+async function doSignup(){
+  const id=$('ls-id').value.trim(),name=$('ls-name').value.trim(),pw=$('ls-pw').value,pw2=$('ls-pw2').value;
+  const m=$('ls-msg');m.className='lmsg err';
+  if(id.length<6){m.textContent='아이디는 6자 이상';return;}
+  if(!name){m.textContent='이름을 입력해주세요';return;}
+  if(pw.length<6){m.textContent='비밀번호는 6자 이상';return;}
+  if(pw!==pw2){m.textContent='비밀번호가 일치하지 않아요';return;}
+  const a=loadAccts();if(a[id]){m.textContent='이미 사용 중인 아이디';return;}
+  const yn=Math.max(8999,...Object.values(a).map(x=>x.y_user_no||0))+1;
+  // yuv3.1 §10-2 표준 필드
+  const now=new Date().toISOString();
+  a[id]={
+    uid:id, id, y_user_no:yn, role:'member', name,
+    pw_hash:await hashPw(pw),
+    pw_changed_at:now, pw_changes_count:0,
+    id_changed_at:now,
+    branch_id:'', code:'',
+    verification_status:'verified', // ID/PW 가입은 본인 확인 불필요
+    last_login:now, created_at:now, updated_at:now,
+  };
+  saveAccts(a);
+  logAccountChange(id,'created',null,null,'self','');
+  m.className='lmsg ok';m.textContent='가입 완료! 로그인 중...';
+  setTimeout(()=>{state.user={role:'member',name,id,y_user_no:yn,expiresAt:Date.now()+30*24*3600*1000};state.authMode='member';saveUser(state.user);showMain();},400);
+}
+async function doLogin(){
+  const id=$('li-id').value.trim(),pw=$('li-pw').value;
+  const m=$('li-msg');m.className='lmsg err';
+  const lk=loadLock();
+  if(lk.pw&&lk.pw>Date.now()){const left=Math.ceil((lk.pw-Date.now())/1000);const mm=Math.floor(left/60),s=left%60;m.className='lmsg lock';m.innerHTML=`🔒 ${mm>0?mm+'분 ':''}${s}초 뒤에 다시 도전해 주세요`;return;}
+  if(!id||!pw){m.textContent='아이디와 비밀번호를 입력해주세요';return;}
+  const a=loadAccts();const ac=a[id];
+  if(ac&&(ac.pw_hash||ac.pwHash)===await hashPw(pw)){
+    lk.pw=0;lk.pwFails=0;saveLock(lk);
+    state.user={role:ac.role||'member',name:ac.name,id:ac.id,y_user_no:ac.y_user_no,expiresAt:Date.now()+30*24*3600*1000};
+    state.authMode=state.user.role;saveUser(state.user);showMain();
+  } else {
+    lk.pwFails=(lk.pwFails||0)+1;
+    if(lk.pwFails>=5){lk.pw=Date.now()+5*60*1000;lk.pwFails=0;saveLock(lk);m.className='lmsg lock';m.textContent='🔒 5번 잘못 입력했어요. 5분 뒤에 다시';}
+    else {saveLock(lk);m.textContent=`아이디 또는 비밀번호가 맞지 않아요 (${5-lk.pwFails}회 남음)`;}
+  }
+}
+
+// 관리자
+function adminLoginPrompt(){
+  const adm=loadAdmin();
+  if(!adm){$('admin-init').style.display='block';$('admin-login').style.display='none';}
+  else {$('admin-login').style.display='block';$('admin-init').style.display='none';setTimeout(()=>$('al-id').focus(),100);}
+  $('modal-admin').classList.add('on');
+}
+async function doAdminInit(){
+  const id=$('ai-id').value.trim(),pw=$('ai-pw').value,pw2=$('ai-pw2').value;
+  const m=$('ai-msg');m.className='lmsg err';
+  if(!id){m.textContent='아이디 입력';return;}
+  if(pw.length<6){m.textContent='비밀번호는 6자 이상';return;}
+  if(pw!==pw2){m.textContent='비밀번호 불일치';return;}
+  const adm={id,pwHash:await hashPw(pw),createdAt:Date.now()};
+  saveAdmin(adm);
+  m.className='lmsg ok';m.textContent='관리자 등록 완료! 로그인 중...';
+  setTimeout(()=>{state.user={role:'admin',name:id,id,y_user_no:0,expiresAt:Date.now()+30*24*3600*1000};state.authMode='admin';saveUser(state.user);closeModal('admin');showMain();},400);
+}
+async function doAdminLogin(){
+  const id=$('al-id').value.trim(),pw=$('al-pw').value;
+  const m=$('al-msg');m.className='lmsg err';
+  const adm=loadAdmin();if(!adm){m.textContent='관리자가 등록되어 있지 않아요';return;}
+  if(id!==adm.id){m.textContent='아이디가 맞지 않아요';return;}
+  if(adm.pwHash!==await hashPw(pw)){m.textContent='비밀번호가 맞지 않아요';return;}
+  state.user={role:'admin',name:id,id,y_user_no:0,expiresAt:Date.now()+30*24*3600*1000};state.authMode='admin';saveUser(state.user);
+  m.className='lmsg ok';m.textContent='✅ 관리자 로그인';
+  setTimeout(()=>{closeModal('admin');showMain();},400);
+}
+
+function logout(){if(!confirm('로그아웃하시겠어요?'))return;saveUser(null);state.user=null;state.authMode=null;showLogin();}
+
+function showLogin(){$('login').style.display='flex';$('main').style.display='none';renderCodeDigits();lTab('code');setupGoogleLogin();}
+
+// 구글 로그인 (호스팅 환경 + 클라이언트 ID 있을 때만)
+function setupGoogleLogin(){
+  const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  const cid = state.cfg.googleClientId;
+  const wrap = $('google-btn-wrap');
+  const fb = $('google-fallback');
+  if(!cid || isLocal){
+    // 구글 로그인 비활성화 - 안내만
+    wrap.innerHTML = '';
+    fb.style.display = 'block';
+    if(!cid && !isLocal){fb.innerHTML='🚧 관리자 설정에 구글 OAuth 클라이언트 ID를 등록하면 자동 활성화됩니다.';}
+    return;
+  }
+  // GIS 초기화
+  wrap.innerHTML = '<div id="g-signin"></div>';
+  fb.style.display = 'none';
+  const tryInit = ()=>{
+    if(typeof google === 'undefined' || !google.accounts?.id){setTimeout(tryInit, 300); return;}
+    google.accounts.id.initialize({
+      client_id: cid,
+      callback: onGoogleSignIn,
+      auto_select: false,
+    });
+    google.accounts.id.renderButton($('g-signin'), {
+      type:'standard', theme:'outline', size:'large', text:'continue_with',
+      shape:'rectangular', logo_alignment:'left', locale:'ko',
+    });
+  };
+  tryInit();
+}
+async function onGoogleSignIn(resp){
+  if(!resp.credential){toast('로그인 실패');return;}
+  // JWT 디코딩 (간단)
+  try{
+    const payload = JSON.parse(atob(resp.credential.split('.')[1]));
+    // payload.email, payload.name, payload.sub (구글 고유 ID), payload.picture
+    const accts = loadAccts();
+    const ext_id = 'google:'+payload.sub;
+    if(!accts[ext_id]){
+      const yn = Math.max(8999, ...Object.values(accts).map(x=>x.y_user_no||0)) + 1;
+      accts[ext_id] = {
+        id: ext_id, name: payload.name || payload.email,
+        email: payload.email, picture: payload.picture,
+        role: 'member', y_user_no: yn, provider: 'google',
+        createdAt: Date.now(),
+      };
+      saveAccts(accts);
+    }
+    const a = accts[ext_id];
+    state.user = {role:a.role||'member',name:a.name,id:a.id,email:a.email,y_user_no:a.y_user_no,provider:'google',expiresAt:Date.now()+30*24*3600*1000};
+    state.authMode = state.user.role;
+    saveUser(state.user);
+    toast(`환영합니다, ${a.name}님`);
+    setTimeout(showMain, 400);
+  }catch(e){toast('로그인 처리 실패: '+e.message);}
+}
+function showMain(){
+  $('login').style.display='none';$('main').style.display='block';
+  applyRoleUI();initMain();
+}
+function applyRoleUI(){
+  const r=state.authMode;const u=state.user||{};
+  const labels={admin:'🛠️ 관리자',member:'회원',student:'학생',teacher:'선생님',branch_admin:'원장님',admin_remote:'서버관리자'};
+  $('user-chip').textContent=`${labels[r]||r}${u.name?' · '+u.name:''}`;
+  $('user-chip').className='user-chip'+(r==='admin'?' admin':'');
+  // 관리자 배너
+  $('admin-banner').style.display=r==='admin'?'block':'none';
+  // yuv3.1 §4-4 학생 임시 등록 깜빡임
+  const isPending=r==='student'&&u.verification_status==='pending';
+  $('verify-banner').style.display=isPending?'block':'none';
+  if(isPending && u.verification_grace_until){
+    const daysLeft=Math.max(0,Math.ceil((new Date(u.verification_grace_until)-Date.now())/(24*3600*1000)));
+    $('verify-days').innerHTML=` <b>(${daysLeft}일 남음)</b>`;
+  }
+  // 선생님/원장/관리자에게 본인 확인 대기 알림
+  if(r==='teacher'||r==='branch_admin'||r==='admin'||r==='admin_remote'){
+    const accts=loadAccts();
+    const pending=Object.values(accts).filter(a=>a.role==='student'&&a.verification_status==='pending');
+    if(pending.length>0){
+      $('teacher-notice').style.display='block';
+      $('pending-count').textContent=pending.length;
+    } else { $('teacher-notice').style.display='none'; }
+  } else { $('teacher-notice').style.display='none'; }
+  // Settings 키 입력란
+  $('set-admin-keys').style.display=r==='admin'?'block':'none';
+  $('set-user-info').style.display=r==='admin'?'none':'block';
+  $('my-info').innerHTML=`<div><b>역할:</b> ${labels[r]||r}</div>${u.name?`<div><b>이름:</b> ${esc(u.name)}</div>`:''}${u.branch?`<div><b>학원:</b> ${esc(u.branch)}</div>`:''}${u.y_user_no?`<div><b>회원번호:</b> Y-${String(u.y_user_no).padStart(7,'0')}</div>`:''}`;
+}
+
+// ===== 탭 =====
+function selTab(name){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  document.querySelector(`.tab[data-tab="${name}"]`).classList.add('on');
+  ['ai','ts','obs','htm','tl','ch','bk'].forEach(n=>$('tab-'+n).style.display=n===name?'block':'none');
+  if(name==='htm')renderHtmlPreview();if(name==='tl')renderTimeline();if(name==='ch')renderChapter();if(name==='bk')renderBook();
+}
+function openBookletTab(){selTab('bk');}
+function changeFs(d){state.cfg.fontSize=Math.max(11,Math.min(22,(state.cfg.fontSize||14)+d));saveCfg();}
+
+function selProv(p){state.provider=p;document.querySelectorAll('.ai-tab').forEach(t=>t.classList.toggle('on',t.dataset.prov===p));$('opt-provider').value=p;renderModels();}
+function selProvFooter(el){selProv(el.dataset.prov);}
+function renderModels(){$('opt-model').innerHTML=MODELS[state.provider].map(m=>`<option value="${m[1]}">${m[0]}</option>`).join('');state.model=MODELS[state.provider][0][1];$('opt-model').onchange=()=>{state.model=$('opt-model').value;};}
+function renderPromptSelect(){$('opt-prompt').innerHTML=state.prompts.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');$('opt-prompt').value=state.selectedPromptId;$('opt-prompt').onchange=()=>{state.selectedPromptId=$('opt-prompt').value;};}
+function renderFolders(){const fs=(state.cfg.folders||'기본').split(',').map(s=>s.trim()).filter(Boolean);$('save-folder').innerHTML=fs.map(f=>`<option>${esc(f)}</option>`).join('');}
+
+// ===== 분석 =====
+async function runAnalyze(){
+  const url=$('url').value.trim();if(!url){setStatus('URL을 입력해주세요','err');return;}
+  const vid=extractVid(url);if(!vid){setStatus('올바른 YouTube URL이 아니에요','err');return;}
+
+  // 관리자 모드: 본인 키 필요. 일반 사용자: 서버 호출 (키 입력 안 받음)
+  if(state.authMode==='admin'){
+    const km={Claude:'claudeKey',ChatGPT:'openaiKey',Gemini:'geminiKey'};
+    if(!state.cfg[km[state.provider]]){setStatus(`Settings에서 ${state.provider} API 키를 입력해주세요`,'err');openSettings();return;}
+  } else {
+    // 일반 사용자는 서버 필요
+    if(!state.cfg.serverUrl){setStatus('선생님께 문의해주세요 🙇 (서버 연결이 필요해요)','err');return;}
+  }
+
+  setStatus('Getting video info...');setProgress(true);$('btn-analyze').disabled=true;
+  try{state.meta=await fetchMeta(vid);renderMeta();}catch(e){state.meta={videoId:vid,title:'(영상 정보 없음)',channel:'?',url:`https://www.youtube.com/watch?v=${vid}`};}
+
+  setStatus('Extracting transcript...');
+  const langs=state.cfg.lang.split(',').map(s=>s.trim()).concat(['a.ko','a.en']);let tr=null;
+  for(const lang of langs){try{const r=await fetch(`https://www.youtube.com/api/timedtext?v=${vid}&lang=${lang}&fmt=json3`);if(r.ok){const d=await r.json();if(d.events?.length>0){const segs=d.events.filter(e=>e.segs);if(segs.length>0){tr=segs.map(e=>({start:e.tStartMs/1000,text:e.segs.map(s=>s.utf8||'').join('').trim()})).filter(x=>x.text);if(tr.length>0)break;}}}}catch(e){}}
+  if(!tr||tr.length===0){setStatus('자막 자동 추출 실패 — 직접 붙여넣어주세요','err');setProgress(false);$('btn-analyze').disabled=false;state.pendingVid=vid;$('paste').classList.add('on');$('paste-box').focus();return;}
+  state.transcript=tr;await proceedWithTranscript();
+}
+function resumeWithPaste(){
+  const t=$('paste-box').value.trim();if(!t||t.length<30){toast('자막을 충분히 입력');return;}
+  const lines=t.split('\n').map(l=>l.trim()).filter(Boolean);const tr=[];
+  for(const line of lines){const m=line.match(/^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s*(.*)$/);if(m){tr.push({start:tsSecs(m[1]),text:m[2]||''});}else if(tr.length>0){tr[tr.length-1].text+=' '+line;}else tr.push({start:0,text:line});}
+  state.transcript=tr.filter(x=>x.text);$('paste').classList.remove('on');proceedWithTranscript();
+}
+function cancelPaste(){$('paste').classList.remove('on');setStatus('취소되었습니다');}
+
+async function proceedWithTranscript(){
+  setProgress(true);$('btn-analyze').disabled=true;renderTranscript();
+  try{
+    setStatus(`Running ${state.provider} analysis...`);
+    const trText=state.transcript.map(t=>`[${fmtTime(t.start)}] ${t.text}`).join('\n');
+    const pt=state.prompts.find(p=>p.id===state.selectedPromptId)||state.prompts[0];
+    let prompt=pt.content.replace(/\{title\}/g,state.meta.title).replace(/\{channel\}/g,state.meta.channel).replace(/\{transcript\}/g,trText.slice(0,15000));
+    const subj=$('opt-subject').value;if(subj)prompt='[과목: '+subj+']\n'+prompt;
+    state.analysis = state.authMode==='admin' ? await callAIDirect(prompt) : await callAIServer(prompt);
+    state.obsidian=buildObsidian();renderAI();renderObsidian();selTab('ai');
+    setStatus(`Done: ${state.meta.title.slice(0,45)}`,'ok');
+    saveToHistory();autosave('자동 저장 완료: '+(state.meta.title||'').slice(0,40));
+  }catch(e){setStatus('Error: '+friendlyError(e),'err');}
+  finally{setProgress(false);$('btn-analyze').disabled=false;}
+}
+
+async function fetchMeta(vid){const r=await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${vid}&format=json`);if(!r.ok)throw 0;const d=await r.json();return {videoId:vid,title:d.title||'제목 없음',channel:d.author_name||'채널 미상',url:`https://www.youtube.com/watch?v=${vid}`,thumb:d.thumbnail_url||`https://img.youtube.com/vi/${vid}/mqdefault.jpg`};}
+function renderMeta(){const m=state.meta;$('meta-box-wrap').innerHTML=`<div class="meta-box"><img class="meta-thumb" src="${m.thumb||''}" onerror="this.style.display='none'"><div class="meta-info"><b>${esc(m.title)}</b><span>📺 ${esc(m.channel)} · <a href="${m.url}" target="_blank">YouTube</a></span></div></div>`;}
+
+// 관리자 모드 - 본인 키로 직접
+async function callAIDirect(prompt){
+  const p=state.provider;
+  if(p==='Claude'){
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':state.cfg.claudeKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:state.model,max_tokens:parseInt(state.cfg.maxTokens),messages:[{role:'user',content:prompt}]})});
+    if(!r.ok)throw new Error(`Claude ${r.status}: ${(await r.text()).slice(0,200)}`);return (await r.json()).content?.[0]?.text||'';
+  }
+  if(p==='ChatGPT'){
+    const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${state.cfg.openaiKey}`},body:JSON.stringify({model:state.model,max_tokens:parseInt(state.cfg.maxTokens),messages:[{role:'user',content:prompt}]})});
+    if(!r.ok)throw new Error(`OpenAI ${r.status}: ${(await r.text()).slice(0,200)}`);return (await r.json()).choices?.[0]?.message?.content||'';
+  }
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${state.model}:generateContent?key=${state.cfg.geminiKey}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:parseInt(state.cfg.maxTokens)}})});
+  if(!r.ok)throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0,200)}`);return (await r.json()).candidates?.[0]?.content?.parts?.[0]?.text||'';
+}
+// 🚧 TODO[YEON-HOST]: AI 호출 stub — 호스팅 시 서버가 X-Secret 검증 + 서버 키로 응답
+async function callAIServer(prompt){
+  // 호스팅 환경에서 백엔드 자동 탐색되면 그것 사용, 없으면 설정의 serverUrl
+  const base = window.YEON_BACKEND_BASE || state.cfg.serverUrl;
+  if(!base)throw new Error('선생님께 문의해주세요 🙇');
+  state.cfg.serverUrl=base; // 동적 갱신
+  const r=await fetch(state.cfg.serverUrl+'/analyze',{method:'POST',headers:{'Content-Type':'application/json','X-Secret':state.user?.code||state.user?.id||''},body:JSON.stringify({prompt,model:state.model,provider:state.provider})});
+  if(!r.ok){if(r.status===401)throw new Error('인증이 만료됐어요. 다시 로그인해 주세요');if(r.status===402)throw new Error('선생님께 문의해주세요 🙇');throw new Error(`서버 ${r.status}`);}
+  const d=await r.json();return d.result||d.text||'';
+}
+function friendlyError(e){const m=(e?.message||String(e)).toLowerCase();if(m.includes('network')||m.includes('failed to fetch'))return '인터넷 연결을 확인해 주세요';if(m.includes('401')||m.includes('403'))return '키가 맞지 않아요';if(m.includes('429'))return '잠시 후 다시 시도해 주세요';return e?.message||'알 수 없는 오류';}
+
+// ===== 렌더 =====
+function renderAI(){$('ai-content').innerHTML=mdToHtml(state.analysis);}
+function renderTranscript(){$('ts-content').innerHTML=tsToHtml(state.transcript);}
+function renderObsidian(){$('obs-content').innerHTML=obsToHtml(state.obsidian);}
+function mdToHtml(md){
+  const vid=state.meta?.videoId||'';
+  const tsLink=(_,t)=>{const first=t.split('~')[0];return `<a href="https://www.youtube.com/watch?v=${vid}&t=${tsSecs(first)}" target="_blank" class="ts">${t}</a>`;};
+  const lines=md.split('\n');let html='';let inUl=false;const cu=()=>{if(inUl){html+='</ul>';inUl=false;}};
+  for(let line of lines){
+    line=line.replace(/\[(\d{1,2}:\d{2}(?:~\d{1,2}:\d{2})?(?::\d{2})?)\]/g,tsLink);
+    line=line.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');line=line.replace(/`([^`]+)`/g,'<code>$1</code>');
+    if(line.startsWith('### ')){cu();html+='<h3>'+line.slice(4)+'</h3>';}
+    else if(line.startsWith('## ')){cu();html+='<h2>'+line.slice(3)+'</h2>';}
+    else if(line.startsWith('# ')){cu();html+='<h2>'+line.slice(2)+'</h2>';}
+    else if(/^\s*[-•*]\s+/.test(line)){if(!inUl){html+='<ul>';inUl=true;}html+='<li>'+line.replace(/^\s*[-•*]\s+/,'')+'</li>';}
+    else if(line.trim()===''){cu();}else {cu();html+='<p>'+line+'</p>';}
+  }
+  cu();return html;
+}
+function tsToHtml(tr){const vid=state.meta?.videoId||'';return tr.map(i=>`<a href="https://www.youtube.com/watch?v=${vid}&t=${Math.floor(i.start)}" target="_blank" class="ts">${fmtTime(i.start)}</a> ${esc(i.text)}`).join('<br>');}
+function obsToHtml(t){return esc(t).replace(/\[(\d{1,2}:\d{2}(?::\d{2})?)\]\(([^)]+)\)/g,'<a href="$2" target="_blank">[$1]</a>');}
+function filterTranscript(){const kw=$('ts-search-input').value.toLowerCase().trim();if(!kw){renderTranscript();return;}const f=state.transcript.filter(t=>t.text.toLowerCase().includes(kw));$('ts-content').innerHTML=f.length===0?'<span style="color:var(--muted)">결과 없음</span>':tsToHtml(f);}
+function buildObsidian(){const m=state.meta;const vid=m.videoId;const obs=state.analysis.replace(/\[(\d{1,2}:\d{2}(?::\d{2})?)\]/g,(_,ts)=>`[${ts}](https://youtu.be/${vid}?t=${tsSecs(ts)})`);const trL=state.transcript.map(t=>`[${fmtTime(t.start)}](https://youtu.be/${vid}?t=${Math.floor(t.start)}) ${t.text.replace(/\n/g,' ').trim()}`).join('\n');const subj=$('opt-subject').value;return `---
+title: "${(m.title||'').replace(/"/g,"'")}"
+channel: "${(m.channel||'').replace(/"/g,"'")}"
+url: ${m.url}
+date: ${todayStr()}
+tags: [youtube, analysis${subj?', '+subj:''}]
+---
+
+# ${m.title}
+> Channel: ${m.channel} | Source: ${m.url}${subj?'\n> 과목: '+subj:''}
+
+## AI Analysis
+
+${obs}
+
+---
+
+## Transcript
+
+${trL}
+`;}
+function renderHtmlPreview(){if(!state.analysis){$('html-frame').srcdoc='<body style="font-family:sans-serif;padding:30px;color:#888">분석을 먼저 실행하세요.</body>';return;}$('html-frame').srcdoc=buildExportHTML();}
+function renderTimeline(){$('tl-info').innerHTML='⏱ <b>타임라인 — 핵심 포인트가 영상의 어느 구간에 있는지 한눈에</b><br>분석 결과의 타임스탬프를 영상 시간축에 표시. 점 클릭 시 해당 구간으로.';if(!state.analysis||state.transcript.length===0){$('tl-bar').style.display='none';$('tl-list').innerHTML='';return;}const vid=state.meta.videoId;const total=state.transcript[state.transcript.length-1]?.start||100;const pat=/\[(\d{1,2}:\d{2}(?:~\d{1,2}:\d{2})?(?::\d{2})?)\]\s*([^\n[]*)/g;const pts=[];let mm;while((mm=pat.exec(state.analysis))!==null){const first=mm[1].split('~')[0];const secs=tsSecs(first);if(secs>0)pts.push({ts:first,secs,text:(mm[2]||'').trim().slice(0,80)});if(pts.length>30)break;}$('tl-bar').style.display='block';$('tl-bar').innerHTML=`<div class="timeline-fill" style="width:100%"></div>`+pts.map(p=>{const pct=Math.min(98,(p.secs/total)*100);return `<div class="timeline-tick" style="left:${pct}%" onclick="window.open('https://www.youtube.com/watch?v=${vid}&t=${p.secs}','_blank')"><span class="ttext">${esc(p.text)}</span><span class="tlabel">${p.ts}</span></div>`;}).join('');$('tl-list').innerHTML=pts.map(p=>`<div class="timeline-item" onclick="window.open('https://www.youtube.com/watch?v=${vid}&t=${p.secs}','_blank')"><span class="tl-ts">[${p.ts}]</span>${esc(p.text)}</div>`).join('');}
+function renderChapter(){if(!state.analysis){$('chap-toc').innerHTML='<div style="color:var(--muted);padding:10px">분석 먼저</div>';$('chap-content').innerHTML='';return;}const secs=state.analysis.split(/\n(?=## )/);const titles=secs.map((s,i)=>{const m=s.match(/^## (.+)/);return m?m[1].trim():`섹션 ${i+1}`;});$('chap-toc').innerHTML=titles.map((t,i)=>`<div class="chap-toc-item ${i===0?'on':''}" onclick="selChapter(${i})">${esc(t)}</div>`).join('');state._chapSecs=secs;selChapter(0);}
+function selChapter(i){document.querySelectorAll('.chap-toc-item').forEach((el,j)=>el.classList.toggle('on',j===i));$('chap-content').innerHTML=mdToHtml(state._chapSecs[i]||'');}
+function renderBook(){$('book-title-disp').textContent='📚 '+state.book.title;const list=$('book-list');if(state.book.items.length===0){list.innerHTML='<div style="color:var(--muted);text-align:center;padding:24px">아직 책자에 담긴 영상이 없어요</div>';return;}list.innerHTML=state.book.items.map((it,i)=>`<div class="book-item"><img class="book-thumb" src="${it.meta?.videoId?`https://img.youtube.com/vi/${it.meta.videoId}/mqdefault.jpg`:''}" onerror="this.style.display='none'"><div class="book-body" onclick="loadBookItem(${i})"><div class="book-title">${i+1}. ${esc(it.meta?.title||'?')}</div><div class="book-meta">📺 ${esc(it.meta?.channel||'')} · ${new Date(it.ts).toLocaleDateString('ko-KR')}${it.subject?' · '+esc(it.subject):''}</div></div><div class="book-act"><button class="btn-mini" onclick="moveBookItem(${i},-1)">↑</button><button class="btn-mini" onclick="moveBookItem(${i},1)">↓</button><button class="btn-mini" style="background:var(--red);color:#fff" onclick="removeBookItem(${i})">✕</button></div></div>`).join('');}
+function addToBook(){if(!state.analysis){toast('분석 결과가 없어요');return;}state.book.items.push({ts:Date.now(),meta:state.meta,analysis:state.analysis,transcript:state.transcript.slice(0,300),obsidian:state.obsidian,subject:$('opt-subject').value});saveBook();toast(`책자에 추가됨 (${state.book.items.length}편)`);}
+function loadBookItem(i){const it=state.book.items[i];if(!it)return;state.meta=it.meta;state.analysis=it.analysis;state.transcript=it.transcript||[];state.obsidian=it.obsidian||'';$('url').value=it.meta?.url||'';renderMeta();renderAI();renderTranscript();renderObsidian();selTab('ai');toast('불러왔어요');}
+function moveBookItem(i,d){const j=i+d;if(j<0||j>=state.book.items.length)return;[state.book.items[i],state.book.items[j]]=[state.book.items[j],state.book.items[i]];saveBook();renderBook();}
+function removeBookItem(i){if(!confirm('빼시겠어요?'))return;state.book.items.splice(i,1);saveBook();renderBook();}
+function editBookTitle(){const t=prompt('책자 제목',state.book.title);if(t&&t.trim()){state.book.title=t.trim();saveBook();renderBook();}}
+function clearBook(){if(!confirm('전체 삭제할까요?'))return;state.book.items=[];saveBook();renderBook();}
+function exportBookHTML(){if(state.book.items.length===0){toast('책자에 영상이 없어요');return;}const its=state.book.items;const toc=its.map((it,i)=>`<li><a href="#v${i}"><span style="background:#2b3b32;color:#fff;padding:2px 8px;border-radius:4px;font-size:.85em;margin-right:8px">${i+1}</span><b>${esc(it.meta?.title||'')}</b> <span style="color:#888;font-size:.85em"> · ${esc(it.meta?.channel||'')}</span></a></li>`).join('');const secs=its.map((it,i)=>{const m=it.meta||{};const vid=m.videoId||'';return `<section id="v${i}" style="background:#fff;border:1px solid #d3e4df;border-radius:10px;padding:22px 26px;margin-bottom:14px;page-break-before:always"><div style="background:linear-gradient(135deg,#2b3b32,#586e69);color:#fff;padding:13px 18px;border-radius:6px;margin:-22px -26px 14px"><div style="font-size:.8em;opacity:.85">제 ${i+1}편${it.subject?' · '+esc(it.subject):''}</div><div style="font-size:1.15em;font-weight:700">${esc(m.title||'')}</div><div style="font-size:.83em;opacity:.85;margin-top:3px">📺 ${esc(m.channel||'')} · <a href="${m.url||'#'}" target="_blank" style="color:#b0cfc8">YouTube</a></div></div>${vid?`<img src="https://img.youtube.com/vi/${vid}/mqdefault.jpg" style="width:240px;border-radius:6px;margin-bottom:10px">`:''}<div>${mdToHtmlForExport(it.analysis,vid)}</div></section>`;}).join('');const h=`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>${esc(state.book.title)}</title><style>body{font-family:'Noto Sans KR',sans-serif;background:#f7faf9;color:#2a2e2c;max-width:900px;margin:0 auto;padding:24px;line-height:1.75}h1.bt{color:#2b3b32;font-size:2em;text-align:center;margin:30px 0 10px;border-bottom:3px solid #2b3b32;padding-bottom:14px}.bm{text-align:center;color:#7b8686;font-size:.9em;margin-bottom:30px}.tb{background:#fff;border:1px solid #d3e4df;border-radius:10px;padding:22px 26px;margin-bottom:24px}.tb h2{color:#2b3b32;margin-bottom:14px;padding-bottom:8px;border-bottom:2px solid #b0cfc8}.tb ul{list-style:none;padding:0}.tb li{padding:6px 0;border-bottom:1px dashed #dbd2a4}.tb li:last-child{border:none}.tb a{color:#2a2e2c;text-decoration:none}section h2{color:#2b3b32;padding-bottom:6px;border-bottom:2px solid #b0cfc8;margin:14px 0 8px;font-size:1.1em}section h2:first-child{margin-top:0}section h3{color:#586e69;font-size:1em;margin:10px 0 5px}section ul{padding-left:0;list-style:none}section li{padding:4px 0 4px 10px;border-left:3px solid #dbd2a4;margin-bottom:4px}a.ts{background:#6eb5a6;color:#fff;border-radius:3px;padding:1px 7px;font-size:.82em;font-family:monospace;font-weight:700;text-decoration:none;margin-right:3px}strong{color:#2b3b32}@media print{section{page-break-before:always}.tb{page-break-after:always}}</style></head><body><h1 class="bt">📚 ${esc(state.book.title)}</h1><div class="bm">${its.length}편 · ${todayStr()}</div><div class="tb"><h2>📑 목차</h2><ul>${toc}</ul></div>${secs}</body></html>`;download(`${state.book.title.replace(/[\\/:*?"<>|]/g,'').slice(0,40)}_${todayStr()}.html`,h,'text/html');toast('책자 HTML 저장 완료');}
+function mdToHtmlForExport(md,vid){const tsL=(_,ts)=>`<a href="https://www.youtube.com/watch?v=${vid}&t=${tsSecs(ts.split('~')[0])}" target="_blank" class="ts">${ts}</a>`;const lines=md.split('\n');let h='';let inUl=false;const cu=()=>{if(inUl){h+='</ul>';inUl=false;}};for(let line of lines){line=line.replace(/\[(\d{1,2}:\d{2}(?:~\d{1,2}:\d{2})?(?::\d{2})?)\]/g,tsL);line=line.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');if(line.startsWith('### ')){cu();h+='<h3>'+line.slice(4)+'</h3>';}else if(line.startsWith('## ')){cu();h+='<h2>'+line.slice(3)+'</h2>';}else if(line.startsWith('# ')){cu();h+='<h2>'+line.slice(2)+'</h2>';}else if(/^\s*[-•*]\s+/.test(line)){if(!inUl){h+='<ul>';inUl=true;}h+='<li>'+line.replace(/^\s*[-•*]\s+/,'')+'</li>';}else if(line.trim()===''){cu();}else {cu();h+='<p>'+line+'</p>';}}cu();return h;}
+
+// 검색
+function openSearch(){$('modal-search').classList.add('on');$('search-q').focus();}
+async function doSearch(){const q=$('search-q').value.trim();if(!q)return;const yt=state.cfg.ytKey;if(!yt){$('search-msg').innerHTML='YouTube Data API 키가 없어요. <a href="https://www.youtube.com/results?search_query='+encodeURIComponent(q)+'" target="_blank">YouTube에서 직접 검색 →</a>';$('search-results').innerHTML='';return;}$('search-msg').textContent='검색 중...';try{const r=await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=15&q=${encodeURIComponent(q)}&key=${yt}`);if(!r.ok)throw new Error(r.status);const d=await r.json();$('search-msg').textContent=`${d.items.length}개 결과`;$('search-results').innerHTML=d.items.map(it=>{const vid=it.id.videoId;const sn=it.snippet;return `<div class="search-item" onclick="pickSearch('${vid}','${esc(sn.title).replace(/'/g,'&#39;')}')"><img class="search-thumb" src="${sn.thumbnails.medium?.url||''}" onerror="this.style.display='none'"><div class="search-body"><div class="search-title">${esc(sn.title)}</div><div class="search-meta">📺 ${esc(sn.channelTitle)} · ${sn.publishedAt.slice(0,10)}</div></div></div>`;}).join('');}catch(e){$('search-msg').textContent='검색 실패: '+e.message;}}
+function pickSearch(vid,title){$('url').value=`https://www.youtube.com/watch?v=${vid}`;closeModal('search');setStatus('선택됨: '+title);}
+
+function openMobile(){$('qr-body').innerHTML=`<div style="font-size:13px;line-height:1.75"><b>📱 모바일에서 보기</b><p style="margin-top:8px">이 HTML 파일을 폰에서 보려면:</p><ol style="margin:8px 0 8px 18px;line-height:1.8"><li>Google Drive에 올려두고 폰 Drive 앱에서 열기</li><li>또는 카톡으로 본인에게 파일 전송 → 다운로드 → 브라우저로 열기</li></ol><p style="color:var(--muted);font-size:11px">호스팅(Cloudflare Pages 등) 후에는 QR 한 번으로 폰에서 바로 열려요.</p></div>`;$('modal-qr').classList.add('on');}
+function openQR(){if(!state.meta){toast('먼저 영상 정보를 불러오세요');return;}const url=state.meta.url;$('qr-body').innerHTML=`<div style="text-align:center;font-size:13px"><b>📱 영상 URL QR 코드</b><p style="color:var(--muted);font-size:11px;margin:6px 0 14px">폰으로 스캔하면 영상으로 이동</p><img src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(url)}" style="border-radius:4px;border:1px solid var(--mint)" onerror="this.outerHTML='<div style=color:red>QR 생성 실패</div>'"><div style="margin-top:12px;font-size:11px;color:var(--muted);word-break:break-all">${esc(url)}</div></div>`;$('modal-qr').classList.add('on');}
+
+// Export
+function copyTab(name){let t='';if(name==='ai')t=state.analysis;else if(name==='ts')t=state.transcript.map(x=>`[${fmtTime(x.start)}] ${x.text}`).join('\n');else if(name==='obs')t=state.obsidian;if(!t){toast('내용 없음');return;}navigator.clipboard.writeText(t).then(()=>toast('복사 완료'));}
+function sendObsidian(){if(!state.obsidian){toast('분석 먼저');return;}navigator.clipboard.writeText(state.obsidian);const safe=(state.meta.title||'r').replace(/[\\/:*?"<>|]/g,'').slice(0,50);try{window.open(`obsidian://new?name=${encodeURIComponent(safe)}&content=${encodeURIComponent(state.obsidian)}`);}catch(e){}toast('Obsidian 전송 + 클립보드 복사');}
+function exportNotion(){if(!state.obsidian){toast('분석 먼저');return;}navigator.clipboard.writeText(state.obsidian);toast('Notion에 Ctrl+V');}
+function exportGDocs(){if(!state.obsidian){toast('분석 먼저');return;}const p=state.obsidian.replace(/\[(\d{1,2}:\d{2}(?::\d{2})?)\]\([^)]+\)/g,'[$1]').replace(/^#{1,3}\s+/gm,'');navigator.clipboard.writeText(p);window.open('https://docs.google.com/document/create','_blank');toast('Docs 열림. Ctrl+V');}
+function exportHTMLFile(){if(!state.analysis){toast('분석 먼저');return;}const safe=(state.meta.title||'r').replace(/[\\/:*?"<>|]/g,'').slice(0,50);download(`${safe}_${todayStr()}.html`,buildExportHTML(),'text/html');toast('HTML 저장');}
+function saveMDFile(){if(!state.obsidian){toast('분석 먼저');return;}const safe=(state.meta.title||'r').replace(/[\\/:*?"<>|]/g,'').slice(0,50);download(`${safe}_${todayStr()}.md`,state.obsidian,'text/markdown');toast('MD 저장');}
+function download(filename,content,type){const blob=new Blob([content],{type:type+';charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();URL.revokeObjectURL(a.href);}
+function buildExportHTML(){const m=state.meta||{};return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>${esc(m.title)}</title><style>body{font-family:'Noto Sans KR',sans-serif;background:#f7faf9;color:#2a2e2c;max-width:900px;margin:0 auto;padding:24px;line-height:1.75;font-size:15px}header{background:linear-gradient(135deg,#2b3b32,#586e69);color:#fff;padding:28px 36px;border-radius:12px;margin-bottom:18px}header h1{font-size:1.4em;font-weight:700;margin-bottom:6px}header .meta{font-size:.85em;opacity:.8}header a{color:#b0cfc8}section{background:#fff;border-radius:12px;padding:24px 28px;margin-bottom:20px;box-shadow:0 2px 12px rgba(0,0,0,.07)}h2{font-size:1.1em;color:#2b3b32;padding-bottom:8px;border-bottom:2px solid #b0cfc8;margin-bottom:14px}h3{color:#586e69;font-size:1em;margin:16px 0 6px}ul{padding-left:0;list-style:none}li{padding:5px 0 5px 10px;border-left:3px solid #b0cfc8;margin-bottom:6px}a.ts{background:#6eb5a6;color:#fff;border-radius:4px;padding:1px 7px;font-size:.82em;font-family:monospace;font-weight:700;text-decoration:none;margin-right:3px}table{width:100%;border-collapse:collapse;font-size:.88em}tr:hover td{background:#e9f5f2}td{padding:5px 10px;border-bottom:1px solid #e9f5f2;vertical-align:top}td:first-child{white-space:nowrap;width:70px}strong{color:#2b3b32}footer{text-align:center;padding:20px;color:#b0cfc8;font-size:.8em}</style></head><body><header><h1>${esc(m.title)}</h1><div class="meta">채널: ${esc(m.channel)} · ${todayStr()} · <a href="${m.url}" target="_blank">YouTube</a></div></header><section><h2>AI 분석</h2>${mdToHtmlForExport(state.analysis,m.videoId)}</section><section><h2>원본 자막</h2><table><tbody>${state.transcript.map(t=>`<tr><td><a href="https://www.youtube.com/watch?v=${m.videoId}&t=${Math.floor(t.start)}" target="_blank" class="ts">${fmtTime(t.start)}</a></td><td>${esc(t.text)}</td></tr>`).join('')}</tbody></table></section><footer>연 YouTube 분석기 · ${todayStr()}</footer></body></html>`;}
+function saveCurrentToFolder(){if(!state.analysis){toast('분석 먼저');return;}const f=$('save-folder').value;const safe=(state.meta.title||'r').replace(/[\\/:*?"<>|]/g,'').slice(0,50);download(`[${f}] ${safe}_${todayStr()}.html`,buildExportHTML(),'text/html');autosave(`"${f}" 폴더로 저장: ${safe}`);toast(`"${f}" 폴더로 다운로드`);}
+
+// 히스토리
+function saveToHistory(){
+  const h=loadHist();h.unshift({ts:Date.now(),meta:state.meta,analysis:state.analysis,transcript:state.transcript,obsidian:state.obsidian,provider:state.provider,subject:$('opt-subject').value});saveHist(h);
+  // yuv3.1 §3-5 사용 이벤트 기록
+  logUsage('analysis',{videoId:state.meta?.videoId,provider:state.provider,subject:$('opt-subject').value});
+  // 🚧 TODO[YEON-HOST]: 데이터 푸시 stub — 호스팅 시 서버로 자동 동기화
+  if(window.YEON_HOSTED && window.YEON_BACKEND_BASE){
+    fetch(window.YEON_BACKEND_BASE+'/usage_events',{method:'POST',headers:{'Content-Type':'application/json','X-Secret':state.user?.code||state.user?.id||''},body:JSON.stringify({event:'analysis',meta:state.meta,user:state.user?.id})}).catch(()=>{});
+  }
+}
+// 🚧 TODO[YEON-HOST]: 데이터 풀 stub — 호스팅 시 서버 히스토리 병합
+function pullFromServer(){
+  if(!window.YEON_HOSTED || !window.YEON_BACKEND_BASE)return;
+  // fetch(BACKEND+'/my/history') ... merge to local
+}
+function openHistory(){const h=loadHist();$('hist-list').innerHTML=h.length===0?'<div style="color:var(--muted);text-align:center;padding:20px">기록 없음</div>':h.map((x,i)=>`<div class="hist-item" onclick="loadHistory(${i})"><div class="hist-title">${esc(x.meta?.title||'?')}</div><div class="hist-meta">${esc(x.meta?.channel||'')} · ${esc(x.provider||'')} · ${new Date(x.ts).toLocaleString('ko-KR')}</div></div>`).join('');$('modal-history').classList.add('on');}
+function loadHistory(i){const h=loadHist()[i];if(!h)return;state.meta=h.meta;state.analysis=h.analysis;state.transcript=h.transcript;state.obsidian=h.obsidian;$('url').value=h.meta?.url||'';renderMeta();renderAI();renderTranscript();renderObsidian();selTab('ai');closeModal('history');setStatus(`불러옴: ${h.meta?.title?.slice(0,45)}`,'ok');}
+function clearAllHistory(){if(!confirm('모든 기록 삭제?'))return;saveHist([]);openHistory();}
+
+// 프롬프트
+function openPromptManage(){renderPromptList();$('modal-prompts').classList.add('on');}
+function renderPromptList(){$('prompt-list').innerHTML=state.prompts.map(p=>`<div class="prompt-row"><span class="pname" onclick="editPrompt('${p.id}')">${esc(p.name)} <span class="pcat">${p.builtin?'· 기본':'· 커스텀'}</span></span><button class="opt-edit" onclick="editPrompt('${p.id}')">편집</button></div>`).join('');$('prompt-edit').style.display='none';}
+function editPrompt(id){state.promptEditId=id;const p=state.prompts.find(x=>x.id===id);if(!p)return;$('pe-name').value=p.name;$('pe-cat').value=p.category||'';$('pe-kw').value=(p.keywords||[]).join(', ');$('pe-content').value=p.content;$('prompt-edit').style.display='block';}
+function newPrompt(){state.promptEditId=null;$('pe-name').value='';$('pe-cat').value='기본';$('pe-kw').value='';$('pe-content').value='영상 제목: {title}\n채널: {channel}\n자막:\n{transcript}\n\n분석 형식...';$('prompt-edit').style.display='block';}
+function savePrompt(){const name=$('pe-name').value.trim();if(!name){toast('이름 필요');return;}const content=$('pe-content').value.trim();if(!content){toast('내용 필요');return;}const cat=$('pe-cat').value.trim()||'기본';const kw=$('pe-kw').value.split(',').map(s=>s.trim()).filter(Boolean);if(state.promptEditId){const p=state.prompts.find(x=>x.id===state.promptEditId);Object.assign(p,{name,category:cat,keywords:kw,content});}else state.prompts.push({id:'user-'+Date.now(),builtin:false,name,category:cat,keywords:kw,content});savePrompts();renderPromptList();renderPromptSelect();toast('저장');}
+function deletePrompt(){if(!state.promptEditId){toast('편집 중 아님');return;}const p=state.prompts.find(x=>x.id===state.promptEditId);if(p?.builtin){toast('기본 프롬프트는 삭제 불가');return;}if(!confirm('삭제?'))return;state.prompts=state.prompts.filter(x=>x.id!==state.promptEditId);if(state.selectedPromptId===state.promptEditId)state.selectedPromptId=state.prompts[0].id;savePrompts();renderPromptList();renderPromptSelect();}
+function restorePrompts(){if(!confirm('기본 복원?'))return;const c=state.prompts.filter(p=>!p.builtin);state.prompts=JSON.parse(JSON.stringify(DEFAULT_PROMPTS)).concat(c);savePrompts();renderPromptList();renderPromptSelect();}
+
+// 설정
+function openSettings(){$('set-claude').value=state.cfg.claudeKey||'';$('set-openai').value=state.cfg.openaiKey||'';$('set-gemini').value=state.cfg.geminiKey||'';$('set-yt-key').value=state.cfg.ytKey||'';$('set-server').value=state.cfg.serverUrl||'';$('set-google-cid').value=state.cfg.googleClientId||'';$('set-lang').value=state.cfg.lang;$('set-tokens').value=state.cfg.maxTokens;$('set-folders').value=state.cfg.folders||'';applyRoleUI();$('modal-settings').classList.add('on');}
+function saveSettings(){if(state.authMode==='admin'){state.cfg.claudeKey=$('set-claude').value.trim();state.cfg.openaiKey=$('set-openai').value.trim();state.cfg.geminiKey=$('set-gemini').value.trim();state.cfg.ytKey=$('set-yt-key').value.trim();state.cfg.serverUrl=$('set-server').value.trim();state.cfg.googleClientId=$('set-google-cid').value.trim();}state.cfg.lang=$('set-lang').value;state.cfg.maxTokens=parseInt($('set-tokens').value);state.cfg.folders=$('set-folders').value.trim()||'기본';saveCfg();renderFolders();closeModal('settings');toast('설정 저장');}
+function closeModal(n){$('modal-'+n).classList.remove('on');}
+document.querySelectorAll('.modal-bg').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('on');}));
+
+function initMain(){document.documentElement.style.setProperty('--fs',(state.cfg.fontSize||14)+'px');$('fs-num').textContent=state.cfg.fontSize||14;selProv('Claude');renderPromptSelect();renderFolders();if(state.authMode==='admin'&&!state.cfg.claudeKey)setTimeout(()=>setStatus('Settings에서 Claude API 키를 입력해주세요','err'),300);}
+
+// yuv3.1 §4-4 학생 본인 확인 모달
+function openVerifyModal(){
+  const accts=loadAccts();
+  const pending=Object.entries(accts).filter(([k,a])=>a.role==='student'&&a.verification_status==='pending');
+  const list=$('verify-list');const empty=$('verify-empty');
+  if(pending.length===0){list.innerHTML='';empty.style.display='block';}
+  else {empty.style.display='none';
+    list.innerHTML=pending.map(([uid,a])=>{
+      const daysLeft=a.verification_grace_until?Math.max(0,Math.ceil((new Date(a.verification_grace_until)-Date.now())/(24*3600*1000))):'?';
+      return `<div class="verify-list-item">
+        <div class="vinfo">
+          <div class="vname">${esc(a.name||'(이름 미상)')} <span style="font-weight:400;font-size:10px;color:var(--muted)">· 코드 ${esc(a.code||'')}</span></div>
+          <div class="vmeta">학원: ${esc(a.branch_id||'')} · 회원번호: Y-${String(a.y_user_no||0).padStart(7,'0')} · 유예: ${daysLeft}일 남음</div>
+        </div>
+        <button class="btn-mini" onclick="verifyStudent('${uid}')" style="background:var(--teal);color:#fff">본인 확인 완료</button>
+        <button class="btn-mini" onclick="rejectStudent('${uid}')" style="background:var(--red);color:#fff">본인 아님</button>
+      </div>`;
+    }).join('');
+  }
+  $('modal-verify').classList.add('on');
+}
+function verifyStudent(uid){
+  const accts=loadAccts();if(!accts[uid])return;
+  accts[uid].verification_status='verified';
+  accts[uid].verified_by=state.user?.id||'';
+  accts[uid].verified_at=new Date().toISOString();
+  accts[uid].updated_at=new Date().toISOString();
+  saveAccts(accts);
+  logAccountChange(uid,'verification_status','pending','verified',state.user?.id||'',accts[uid].branch_id);
+  toast(`${accts[uid].name||'학생'} 본인 확인 완료`);
+  openVerifyModal();applyRoleUI();
+}
+function rejectStudent(uid){
+  if(!confirm('이 학생을 본인 아님으로 처리할까요? (계정이 차단됩니다)'))return;
+  const accts=loadAccts();if(!accts[uid])return;
+  accts[uid].verification_status='rejected';
+  accts[uid].updated_at=new Date().toISOString();
+  saveAccts(accts);
+  logAccountChange(uid,'verification_status','pending','rejected',state.user?.id||'',accts[uid].branch_id);
+  toast(`${accts[uid].name||'학생'} 본인 아님으로 처리됨`);
+  openVerifyModal();applyRoleUI();
+}
+
+// 시작
+function startApp(){const u=loadUser();if(u&&u.expiresAt&&u.expiresAt>Date.now()){state.user=u;state.authMode=u.role;showMain();}else showLogin();}
+startApp();
+</script>
+</body>
+</html>
